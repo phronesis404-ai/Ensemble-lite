@@ -1,0 +1,37 @@
+<resources>
+    <string name="zeek_title">Zeek</string>
+    <string name="zeek_back">Back</string>
+    <string name="zeek_subtitle">Your personal DJ</string>
+    <string name="zeek_now_playing">NOW PLAYING</string>
+    <string name="zeek_automix_on_note">AutoMix is on for supported local and extension audio. Zeek’s Spotify picks can’t be AutoMixed and use the normal Spotify handoff.</string>
+    <string name="zeek_automix_off_note">AutoMix is off. It can mix supported local and extension audio when enabled; Zeek’s Spotify picks can’t be AutoMixed and use the normal Spotify handoff.</string>
+    <string name="zeek_needs_music">Play a Spotify track and I’ll find a good next move.</string>
+    <string name="zeek_recommendations">Next up</string>
+    <string name="zeek_mix_it_up">Mix it up</string>
+    <string name="zeek_switch_title">Switch to DJ mode?</string>
+    <string name="zeek_switch_body">Clear your queued tracks and put Zeek’s eight-track set next. The song playing now will keep playing.</string>
+    <string name="zeek_switch_action">Switch to DJ</string>
+    <string name="zeek_switch_later">Not now</string>
+    <string name="zeek_set_not_ready">Open Zeek and let it build a set first.</string>
+    <string name="zeek_queue_action">DJ</string>
+    <string name="zeek_set_added">Zeek’s set is next (%1$d tracks).</string>
+    <string name="zeek_set_failed">Couldn’t confirm the DJ set in the queue (%1$d tracks added).</string>
+    <string name="zeek_loading">Listening for a direction…</string>
+    <string name="zeek_no_recommendations">I couldn’t find a fresh match right now. Try Mix It Up in a moment.</string>
+    <string name="zeek_reason_energy">Fits the set’s energy</string>
+    <string name="zeek_like">Like recommendation</string>
+    <string name="zeek_dislike">Dislike recommendation</string>
+    <string name="zeek_queue">Add to queue</string>
+    <string name="zeek_queue_added">Added to queue</string>
+    <string name="zeek_queue_failed">Couldn’t confirm it in the queue. Try again.</string>
+    <string name="zeek_already_queued">Already in your queue</string>
+    <string name="zeek_voice">Zeek voice</string>
+    <string name="zeek_voice_desc">Use your device’s offline speech voice for short DJ commentary.</string>
+    <string name="zeek_voice_data">Manage device voices</string>
+    <string name="zeek_voice_data_desc">Optional voices are installed by Android. Their download size is shown by your device’s speech engine.</string>
+    <string name="zeek_voice_say">Hear Zeek</string>
+    <string name="zeek_bpm_estimated">%1$d BPM · estimated</string>
+    <string name="zeek_bpm_verified">%1$d BPM · verified</string>
+    <string name="zeek_bpm_unavailable">BPM unavailable for this stream</string>
+    <string name="zeek_key_unknown">Key not available</string>
+</resources>

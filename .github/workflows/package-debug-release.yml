@@ -1,0 +1,69 @@
+name: Attach debug APK to release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Android CI run containing the spotifu-debug artifact
+        required: true
+        default: "49346050570"
+      release_tag:
+        description: Existing GitHub release to attach the test builds to
+        required: true
+        default: "v1.0.11"
+      asset_version:
+        description: Version displayed in the unique test APK filenames (defaults to the release tag)
+        required: false
+        default: ""
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download CI APK artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: spotifu-debug
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.source_run_id }}
+          path: downloaded-apks
+
+      - name: Label APKs as debug test builds
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          ASSET_VERSION: ${{ inputs.asset_version }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid source run ID" >&2; exit 1; }
+          case "$RELEASE_TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Invalid stable release tag: $RELEASE_TAG" >&2; exit 1 ;;
+          esac
+          version="${ASSET_VERSION:-${RELEASE_TAG#v}}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Invalid APK asset version: $version" >&2; exit 1; }
+          mapfile -t apks < <(find downloaded-apks -type f -name '*.apk' | sort)
+          ((${#apks[@]} > 0)) || { echo "No APKs found in CI artifact" >&2; exit 1; }
+          mkdir -p release-apks
+          for apk in "${apks[@]}"; do
+            name=$(basename "$apk")
+            case "$name" in
+              *arm64-v8a*) abi=ARMv8 ;;
+              *armeabi-v7a*) abi=ARMv7 ;;
+              *universal*) abi=universal ;;
+              *) abi="${name%.apk}" ;;
+            esac
+            cp "$apk" "release-apks/Spotifу-${version}-DEBUG-TEST-run-${SOURCE_RUN_ID}-${abi}.apk"
+          done
+          ls -lh release-apks
+
+      - name: Attach test APKs to the existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" release-apks/*.apk --repo "$GITHUB_REPOSITORY" --clobber
