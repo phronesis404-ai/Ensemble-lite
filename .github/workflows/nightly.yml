@@ -57,7 +57,7 @@ jobs:
             cp "$source" "$target"
             package_line=$("$aapt" dump badging "$target" | grep -m1 '^package:')
             echo "$target: $package_line"
-            [[ "$package_line" == *"name='app.ensemble.dev'"* ]] || {
+            [[ "$package_line" == *"name='app.ensemblelite.dev'"* ]] || {
               echo "Unexpected package ID in $target" >&2
               exit 1
             }

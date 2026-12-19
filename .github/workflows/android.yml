@@ -97,8 +97,8 @@ jobs:
           for apk in "${apks[@]}"; do
             package_line=$("$aapt" dump badging "$apk" | grep -m1 '^package:')
             echo "$apk: $package_line"
-            [[ "$package_line" == *"name='app.ensemble.dev'"* ]] || {
-              echo "Unexpected package ID in $apk; expected app.ensemble.dev" >&2
+            [[ "$package_line" == *"name='app.ensemblelite.dev'"* ]] || {
+              echo "Unexpected package ID in $apk; expected app.ensemblelite.dev" >&2
               exit 1
             }
             sha256sum "$apk"
@@ -191,7 +191,7 @@ jobs:
         run: |
           for apk in app/build/release-apks/*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "package: name='app.ensemble.dev'"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "package: name='app.ensemblelite.dev'"
           done
 
       # This version's section of CHANGELOG.md becomes the release description.
