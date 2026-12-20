@@ -66,7 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import app.myspoti.engine.R
-import coil.compose.AsyncImage
+import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
+import com.bumptech.glide.integration.compose.GlideImage
 import com.music.spotui.di.Graph
 import com.music.spotui.ui.navigation.Routes
 import kotlin.math.abs
@@ -78,6 +79,7 @@ import kotlin.math.roundToInt
  * Unified intelligent radio experience combining YouRadio's personalised discovery
  * with Zeek's room-reading musical coherence, styled to match the EL DJ mockup.
  */
+@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun ElRadioScreen(
     navController: NavHostController,
@@ -93,6 +95,7 @@ fun ElRadioScreen(
     onMoodChanged: (ElMoodPreset, String) -> Unit = { _, _ -> },
     onDiscoveryChanged: (Float) -> Unit = {},
     onStartDj: (ElSessionState) -> Unit = {},
+    onTogglePlayPause: () -> Unit = {},
 ) {
     val song = Graph.currentSongState
     val title = song.title.value.ifBlank { "Nothing playing" }
@@ -243,7 +246,7 @@ fun ElRadioScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (coverUrl.isNotBlank()) {
-                            AsyncImage(
+                            GlideImage(
                                 model = coverUrl,
                                 contentDescription = "$title album artwork",
                                 contentScale = ContentScale.Crop,
@@ -337,7 +340,7 @@ fun ElRadioScreen(
                         color = accentColor.copy(alpha = 0.92f),
                         modifier = Modifier
                             .size(56.dp)
-                            .clickable { song.playingState.value = !isPlaying },
+                            .clickable { onTogglePlayPause() },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -571,7 +574,7 @@ fun ElRadioScreen(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AsyncImage(
+                    GlideImage(
                         model = item.coverUrl,
                         contentDescription = "${item.title} artwork",
                         contentScale = ContentScale.Crop,
