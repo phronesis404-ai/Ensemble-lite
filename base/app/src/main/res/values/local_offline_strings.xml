@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_offline_badge_cd">Available in Offline</string>
+    <string name="local_offline_available_title">Available · Offline</string>
+    <string name="local_offline_untouched_toast">Playing from your existing file — Ensemble never copies or deletes it.</string>
+    <string name="local_offline_skipped_all">Already available in Offline</string>
+    <string name="local_offline_skipped_some">Skipped %1$d track(s) already in Offline</string>
+    <string name="local_offline_collection_all">All %1$d tracks available in Offline</string>
+    <string name="local_offline_collection_partial">%1$d of %2$d tracks available in Offline</string>
+    <string name="local_offline_collection_downloaded_and_local">%1$d offline · %2$d downloaded</string>
+    <string name="local_offline_source_title">Playback version</string>
+    <string name="local_offline_source_auto">Auto (higher quality)</string>
+    <string name="local_offline_source_local">Offline</string>
+    <string name="local_offline_source_streaming">Streaming</string>
+    <string name="local_offline_source_switched">Playback source: %1$s</string>
+    <string name="settings_local_match_title">Match Offline files</string>
+    <string name="settings_local_match_detail">Recognise offline files (such as FLAC and M4A) and avoid duplicate downloads.</string>
+    <string name="settings_local_prefer_better_title">Prefer higher-quality offline files</string>
+    <string name="settings_local_prefer_better_detail">Use your offline copy automatically when it matches or exceeds streaming quality.</string>
+</resources>

@@ -40,24 +40,29 @@ internal object StreamHead {
     /**
      * Reads the first [BYTES] of [url] (with the extension's [headers]) and keeps them for the
      * song [key] until [until]. Stops early, keeping nothing, once [active] says the song changed.
+     * Returns the number of bytes stored in [slot] (0 when skipped, aborted, or non-206).
      */
-    fun fetch(key: String, url: String, headers: Map<String, String>, until: Long, active: () -> Boolean) {
+    fun fetch(key: String, url: String, headers: Map<String, String>, until: Long, active: () -> Boolean): Long {
         // The safe client: no local address, redirects re-checked, the extension's headers kept on its own host only.
         MediaHttp.open(url, headers = headers, fixed = mapOf("Range" to "bytes=0-${BYTES - 1}")).use { c ->
-            if (c.response.code != 206) return
-            val total = total(c.response.header("Content-Range")) ?: return
-            if (total <= BYTES) return
+            if (c.response.code != 206) return 0L
+            val total = total(c.response.header("Content-Range")) ?: return 0L
+            if (total <= BYTES) return 0L
             val buf = ByteArray(BYTES)
             var at = 0
             c.response.body.byteStream().use { s ->
                 while (at < BYTES) {
-                    if (!active()) return
+                    if (!active()) return 0L
                     val n = s.read(buf, at, BYTES - at)
                     if (n < 0) break
                     at += n
                 }
             }
-            if (at == BYTES && active()) put(Head(key, url, buf, total, until))
+            if (at == BYTES && active()) {
+                put(Head(key, url, buf, total, until))
+                return at.toLong()
+            }
+            return 0L
         }
     }
 }

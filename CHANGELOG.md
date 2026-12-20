@@ -2,6 +2,178 @@
 
 Each release on GitHub shows its section below. The app shows it too when it offers the update. Every detail: [docs/CHANGELOG-full.md](docs/CHANGELOG-full.md).
 
+## 1.2.5
+
+A small Immersive Local Files layout refinement.
+
+- **Tightened the Delete from device gap:** the action bar now positions itself from the actual expanded/folded player and tab-bar footprint, system safe inset, and window layout, rather than the larger generic page reserve.
+
+## 1.2.4
+
+A focused Offline selection polish release.
+
+- **Delete bar no longer covers tracks:** Classic and Immersive Local Files now reserve a dedicated footer lane for the fixed **Delete from device** action, so rows stay visible and the final track remains reachable above the player/navigation chrome.
+- **Cleaner Immersive selection header:** removed the second, repeated selected-count label; the count remains in the page title.
+
+## 1.2.3
+
+A focused follow-up to **1.2.2** for a smoother Zeek and Offline experience.
+
+- **Set the Mood avoids duplicate discovery:** when Zeek has already loaded recommendations for the current track, tapping Set the Mood starts from that pool instead of searching for the same DJ queue again. It searches once on tap only when no usable recommendations are cached.
+- **Offline bulk-delete bar follows the folded player:** the Delete from device action now docks above the compact Immersive mini-player/tab pill while scrolling, with the list's end spacing adjusted so the last tracks remain reachable.
+
+## 1.2.2
+
+A major polish and quality-of-life release on top of **1.2.1** — fixing Éist TTS playback, adding independent Zeek voice volume & contextual DJ commentary, refreshing the Zeek and Immersive Home headers, clearing stale queues on main Play, adding Offline bulk file management, renaming the visible download folder to `Download/Ensemble`, and trimming APK size.
+
+### Zeek Voice & DJ Commentary
+- **Éist TTS playback fix:** evicts failed cached audio and refreshes cache size, routes per-request format overrides properly (`mp3`/`opus`/`wav`/`pcm`), sends a permissive `Accept` header, rejects non-audio HTTP 200 responses (`text/*`, `application/json`), validates magic bytes, patches streamed WAV header sizes (`0`/`0xFFFFFFFF`), opens files via `FileDescriptor`, and adds richer playback diagnostics.
+- **Independent voice volume & ducking:** added a persisted `0%–100%` **Volume** slider in Zeek Voice Studio (included in backups), applied live and pre-start on `MediaPlayer` and `AudioTrack` (`USAGE_MEDIA`), and added safe ducking/restore for both local playback and the local Spotify Web Player without overwriting manual volume changes.
+- **Contextual DJ commentary:** added `SESSION_START` openers when starting DJ mode (with a 20 s rapid-toggle guard), wired debounced `VIBE_SHIFT` and `STYLE_SHIFT` commentary on genuine mood/tempo/energy shifts (`|BPM| ≥ 18` or `|energy| ≥ 0.30`), and tightened commentary copy.
+- **Smaller APKs & cleaner voice defaults:** removed the unused `sherpa-onnx` AAR and dead offline TTS code (defaulting to Edge TTS with online voice fallback enabled).
+
+### Zeek DJ & Immersive UI
+- **Set the Mood & Mix It Up redesign (Immersive & Classic):** tapping the center Zeek logo now runs **Set the Mood** — picking a fresh opener for your active vibe/custom vibe (never repeating the current song), rebuilding the queue, and enabling DJ mode automatically. Moved **Mix It Up** to a circular vinyl-shuffle icon button beside the **Start DJ / Stop DJ** pill.
+- **Dynamic Home header (Immersive):** scrolling fades out the inline filter row and smoothly swaps the floating glass header into compact horizontally scrollable category chips (with a subtle right-edge fade) and a pinned far-right profile avatar with `14 dp` bottom corners, honoring Reduce Motion.
+- **Player DJ & queue polish:** added tap-to-toggle & long-press on the DJ button, moved the active `Zeek DJ · <vibe>` label above the title in Immersive Player (with reactive custom vibe names), boosted DJ button contrast while keeping the liked Star subtle, reactively hid the DJ button during YouRadio/Live Radio, swapped the queue mood-chip fade to offscreen `BlendMode.DstIn`, tucked the collapsed provider pill inline beside `Queue`, and fixed portrait-tablet double-indentation.
+- **Mood-matched discovery:** added mood-matched liked seeds in Zeek DJ.
+
+### Playback, Queue & Offline
+- **Main PLAY clears queue:** pressing the main Play button on an album or playlist (Classic & Immersive) clears queued tracks across local playback, mixed playlists, and Spotify without re-adopting stale remote-queued tracks; pause/resume and single-track taps keep your queue intact. Playing a playlist or album also stops active Zeek DJ and YouRadio sessions.
+- **Offline Modify Files & bulk delete (Classic & Immersive):** added **Modify Files** (and long-press multi-select) with count, **Select all / Clear**, **Cancel**, Back-to-exit, confirmation dialog with sample names, and scoped-storage deletion (`MediaStore.createDeleteRequest` on Android 11+, `RecoverableSecurityException` / `DocumentsContract` on Android 10). Automatically refreshes `LocalMusic` and prunes deleted files from local playlists, `LocalLibraryBridge`, `OfflineStore`, `MixedPlaylistQueue`, and active queues.
+- **`Download/Ensemble` folder:** new visible downloads now save to `Download/Ensemble` (with backwards-compatible read fallback to `Download/Revera`, `Download/Orpheon`, and `Music/Orpheon` so existing downloads keep playing untouched).
+- **Stability & security:** broad batch of playback, radio, backup, theme, Obsidian, and security fixes.
+
+## 1.2.1
+
+A stability and tuning update on top of **1.2.0** covering Zeek DJ anti-repeat & discovery refinements, Voice Studio audio-focus and EQ compatibility, YouRadio queue/feedback fixes, hardened backup & restore, Immersive accent & player DJ controls, dynamic launcher shortcuts, and externalized extensions.
+
+### Playback, Queue & Offline
+- **Atomic play + queue (`playAndQueue`):** extension playback receives the first track and upcoming queue in one `LocalPlayer` batch (Spotify fallback queues after `playSong`), eliminating races in YouRadio track starts and refills.
+- **Cleaner standalone sessions:** entering standalone Zeek DJ or YouRadio trims leftover trailing `nextUp` items and prevents `LocalPlayer.continueIfLast` from hijacking playback.
+- **Stale DJ queue insert fix:** added `SpotifyQueueReplace` and updated local/Quartz queuing so queuing a DJ set after `clearQueue` no longer leaves a stale `playNext` insert behind.
+- **Consistent ducked volume:** centralized `LocalPlayer.targetVolume()` across fades, recovery aborts, restores, and segues.
+- **Data Saver:** `NextTrackPreloader` skips head pre-fetches when on a metered connection.
+- **Offline metadata:** persisted `artistIds` on `OfflineTrack` (backward-compatible) and populated them in downloads and playback conversion.
+- **Main-thread hygiene:** `TrackIdentityResolver` loads off Main and delivers resolved callbacks on Main.
+
+### Zeek Voice Studio & Audio Focus
+- **Preserved phone EQ:** switched voice output and system fallback TTS from `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` to `USAGE_MEDIA`.
+- **Smarter audio focus:** skips requesting external audio focus when `LocalPlayer` is already playing (relying on smooth internal ducking instead), while still requesting `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` for external players like Spotify.
+- **No stuck ducking:** cleanup and `abandonFocus()` run inside `NonCancellable` and on `VoiceAudioOutput.stop()`.
+- **Ephemeral previews:** previewing Edge TTS or Éist voices uses per-request overrides instead of mutating or activating saved provider settings.
+- **Audio & voice polish:** refreshes system voices when OS TTS finishes initializing, preserves trailing odd PCM bytes across reads, XML-escapes Edge TTS SSML voice names, guards WebSocket teardown with `compareAndSet`, and switches `_status` updates to atomic `.update { ... }`.
+
+### Zeek DJ, Controls & Immersive UI
+- **Anti-repeat & discovery tuning:** ordered+TTL feedback exclusions, oldest-first relaxation, early-skip tracking, queue-tail anchoring, weighted controlled sampling, preserved release order in `softExclude`, `TempoRange.WIDE` outward pool stepping, artist/signature dedupe, and `ZeekCommentaryPolicy` template-ID dedupe.
+- **Mix It Up consistency:** stabilized Mix It Up behavior and auto-rebuilds the DJ set for newly selected out-of-queue tracks.
+- **Queue drag fix:** dragging tracks across the `nextUp` / `queued` split keeps their dropped section instead of snapping back.
+- **Easier DJ access:** moved the DJ button into the Immersive Player row and added a DJ button beside `+` in the Classic player.
+- **Expanded Immersive colours:** added **Adaptive** cover accent mode, expanded the Immersive accent palette, and surfaced exact cover-detected hex colours with a custom hex input dialog.
+
+### YouRadio
+- **Cancellation & staleness safety:** cancellable `replenishAsync` and `previewStationQueue` jobs check session and station state before mutating the queue or calling `SongPlayer`, and properly rethrow `CancellationException`.
+- **Accurate feedback handling:** `DISLIKE` removes the track from the active queue, and `NEUTRAL` cleanly reverts prior `LIKE` / `DISLIKE` affinity deltas instead of ratcheting (covered by unit test).
+- **Scoring & responsiveness:** feeds cached track energy (`providerEnergy`) into scoring, records `recentlyPlayedIds`, combines active state in the queue watcher, persists feedback asynchronously off the caller thread, and displays toasts on Main.
+
+### Extensions, Backup, Shortcuts & Widgets
+- **Extensions repo & setup prompt:** switched to `phronesis404-ai/ensemble-extensions`, unbundled Obsidian (`audio.hd.obsidian`), and added an onboarding step prompting users to install Obsidian.
+- **Dynamic app shortcuts:** replaced hardcoded static `shortcuts.xml` entries with `ShortcutManager` shortcuts (`Start Zeek DJ`, `Liked Songs`, `Search`) that work across package IDs.
+- **Widget & UI hygiene:** `ZeekDjWidget.refresh` updates immediately when Zeek active state or vibe changes, sticky `pendingStartDj` flags clear on screen exit, and the 1080×1920 share-card bitmap is recycled after export.
+- **Hardened JSON Backup & Restore:** uses `"wt"` export mode, enforces a 2 MB import limit, validates `schemaVersion`, allowlists UI preference keys, performs atomic `RadioFavoritesStore.importJson` (with Main-thread map updates and JVM-test Looper safety), adds `ZeekFeedbackStore.importBulk`, and allows blank `systemVoice` import to reset to the device default.
+
+## 1.2.0
+
+The full **1.2.0** feature release combining the DJ back-button fix, **Zeek Voice Studio** (with Edge TTS, Éist TTS, and offline voices), **YouRadio**, **Zeek DJ 2.0**, **Local Library & Offline unification**, **60-second intelligent track preloading**, **Immersive Liquid Glass & Apple Music-style album headers**, and **daily-driver launch hooks**. From here forward, `1.2.x` releases focus on bug fixes and tuning.
+
+- **Fixed DJ page back-button trap:** `MyNavHost` now always keeps **Home** at the bottom of the back stack (even when resuming an active DJ session or launching from a shortcut/tile/widget), and both `ZeekScreen` and `ImmersiveZeekScreen` use `BackHandler` + safe `Home` fallback so pressing Back never exits the app or forces clearing app data.
+- **Zeek Voice Studio (`:zeek-voice` module):**
+  - Dedicated Voice Studio sheet with **Microsoft Edge TTS** (primary online), **Éist TTS** (secondary online), and **Offline / System TTS** — each keeping its own voice list, tuning, and cache, with optional automatic online fallback and speech pace/pitch controls.
+  - Bundled static-linked `sherpa-onnx 1.13.8` runtime with zero conflicting `libonnxruntime.so` symbols alongside AutoMix (`onnxruntime-android:1.32.0`), male-only voice catalog curation, and OS TTS filtering for device voices.
+  - **Calm, controlled voice cadence:** completely silent in **YouRadio**, never speaks on likes, dislikes, vibe shifts, or steering actions, and limits DJ commentary to **Off**, **Rare** (at most every 10 songs), **Balanced** (every 6 songs, default), or **Regular** (every 3 songs), enforced in `ZeekCommentaryPolicy`.
+- **YouRadio (independent personalized radio):**
+  - Separate local-first recommendation engine (`com.music.spotui.youradio`) sharing playback, metadata, and storage with Ensemble without reusing Zeek's DJ sequencing algorithm (two-way mutual exclusion with Zeek DJ Mode).
+  - Four predefined stations (**My Universe**, **Familiar Ground**, **Rabbit Hole**, **New Horizons**) with persisted **Familiarity**, **Discovery**, and **Energy** sliders that rebuild the upcoming queue without interrupting playback.
+  - Taste profile tracking plays, completion %, repeats, early vs. late skips (distinct from explicit dislikes), likes/dislikes, time decay without erasing long-term preferences, and isolated **This station** vs. **Global** feedback (global dislikes suppress everywhere).
+  - Deep charcoal UI refresh with station-colored hero card & animated waveform indicator, 2×2 station grid, unified `Up Next` queue card, tap-to-start rows, Home shortcut beside Zeek (Classic & Immersive), and `"PLAYING FROM YOURADIO"` player context.
+  - Now stays completely silent while playing YouRadio (no voice interruptions).
+- **Zeek DJ 2.0 & Responsiveness:**
+  - **Custom Vibe Builder** (`DjVibeSpec`: custom start/target BPM & energy curves, discovery bias, focus genres), **Save Zeek Set as Playlist**, **"Why this track?"** reason tags, live steering (**More familiar**, **More obscure**, **Reset curve**), **Taste History Manager**, and **Zeek-linked Sleep Wind-Down**.
+  - **Queue DJ builder:** build or replace the active queue directly via `ZeekSetActions.buildOrReplaceQueue` with live spinner feedback; steady vibe switches refetch a fresh queue while ramp modes (`Ascend`/`Descend`) keep their curve intact.
+  - **Smooth, debounced DJ controls:** parallelized discovery lookups, live busy phase labels and progress indicators on both Classic and Immersive Zeek screens (no silent disabled states), debounced vibe shifts (`450 ms`) and steering (`350 ms`), identical-queue skip, no live queue rewrite on likes/dislikes, and ReccoBeats/GetSongBPM tempo fallbacks.
+  - **Classic UI DJ Mode parity:** `ZeekScreen` matches Immersive DJ Mode with the `Zeek` header subtitle, enlarged radial-glow `NOW PLAYING` hero card (`Dislike` / `Mix It Up` / `Like`), full-width gradient Start/Stop DJ Mode pill, inline vibe pills + custom vibes (`+ Custom`), steering bar, and collapsible **More** card.
+- **Local Library ↔ Streaming Unification & Offline:**
+  - Renamed **Local Files** to **Offline** with **Album**, **Alphabetical**, and **Artist** sorting across Classic and Immersive views.
+  - **Custom download folder (SAF):** pick a user-selected directory via `DocumentsContract` for downloads, safely persisted with `OfflineTrack.treeUri` and skipped from direct file-path probing.
+  - Read-only **Local Library** matcher (`LocalLibraryMatcher`, **ISRC-first** resolution via `TrackIdentityResolver`) with accent/feat/remaster/edition normalization, strict edition separation, ±3 s duration tolerance, `LocalAudioProbe` codec/bit-depth/sample-rate labels, seamless source handoff, and live `Auto` / `Local file` / `Streaming` switching without modifying user files.
+  - Full DJ & YouRadio support for Offline tracks plus Spotify-style infinite queue continuation.
+- **Intelligent 60s Preloading & Stability Fixes:**
+  - **60-second next-track preloading** (`NextTrackPreloader`) so transitions stay immediate across streaming and local sources.
+  - Fixed wrong-thread ExoPlayer crash in `LocalPlayer` background reads (`main` dispatcher hopping).
+  - Fixed playback pause freezes, mood-switch jank, and inconsistent BPM lookups; auto-resume paused playback on DJ/YouRadio Start.
+- **Immersive Liquid Glass & Apple Music-Style Album UI:**
+  - Added **Immersive Liquid Glass** chrome and refined Classic & Immersive layouts (including Home, Queue, Settings, and Downloads).
+  - Redesigned Immersive Album pages with an Apple Music-style header and a **continuous album-tinted gradient** fading seamlessly through the cover (`DstIn` alpha mask), metadata, action buttons, and transparent track rows with no horizontal seam or black cut above Track 1.
+- **Daily-Driver Polish & Launch Hooks:**
+  - Upgraded **Now Playing Widget** (resizable + quick `ZK` launch button), new compact **Zeek DJ Widget** (2×1), **Quick Settings Tile** (`ZeekTileService`), launcher **App Shortcuts** (`Start Zeek DJ`, `Liked Songs`, `Search`), **Shareable Zeek Session Card** (1080×1920 PNG recap), **Backup & Restore (JSON)** in Settings (no passwords or tokens), **Nightly updates toggle**, and **Time-aware Zeek Home chip**.
+- **Bundled Extensions:** Pre-packaged **Obsidian** (`audio.hd.obsidian` 1.1.2) and **Quartz** (`io.github.prakha194.melzo.stream` 1.0.9) as built-in sources with in-app Obsidian source UI.
+- **Repo Hygiene:** Added structured GitHub bug report & feature request issue templates linking Discord.
+
+## 1.0.7
+
+- **In-app auto-updater fix**: stream downloaded APKs directly into Android's `PackageInstaller` session instead of writing a temporary file to `cache/updates/myspoti-*.apk` first. Fixes `open failed: ENOENT (No such file or directory)` when `cacheDir` is missing or evicted during updates, cuts temporary storage in half, and removes the stale `myspoti` filename.
+
+## 1.0.6
+
+- **Zeek DJ algorithm upgrades**:
+  - Persistent on-device likes & dislikes (no longer wiped on new DJ sessions) and hard-exclusion of disliked tracks from queues and background refills.
+  - Reduced suggestion cooldown (`48` tracks / `30` artists) with graceful fallback so Zeek never starves your queue.
+  - Stronger `Ascend` / `Descend` BPM & energy curves with a smooth per-transition BPM step cap, plus same-album variety penalties and separate session vs. history artist nudges.
+  - Vibe switches and Mix It Up now blend in a second radio seed from your most recently liked track so Zeek breaks out of single-song bubbles.
+  - Faster BPM lookup batching (8 parallel, 5.5s budget, top 24 candidates prioritized, populates live BPM labels immediately).
+- **Zeek Home shortcut icon**: replaced the generic equalizer glyph on Home with the `ZK` monogram (`zeek_dj_logo.jpg`) in both Immersive and Classic looks.
+- **Samsung Now Bar & notification icon**: replaced Myspoti's old squiggle (`msp_ic_notification.xml` in both `:app` and `:host-android`) with Ensemble's crisp white circle-and-wave mark.
+- **Repository home refresh**: updated `README.md` with new real screenshots, quick download/Discord links, and cleaner layout.
+
+## 1.0.5
+
+- **Zeek Immersive DJ button placement**: moved the Start / Turn off DJ Mode button out of the floating bottom overlay so it sits inline directly below the Dislike / Mix It Up / Like row and above the vibe/mode pills, preventing it from covering queue rows and other content.
+- **Vibe switching rebuilds the queue**: switching vibes now syncs the active track, refreshes when the candidate pool is empty or stale, clears out-of-queue pause state, and coalesces rapid vibe taps so the live DJ queue always rebuilds for the newly chosen vibe.
+- **Ascend & Descend automatic mode handoff**: fixed queue refill progress tracking during Ascend/Descend ramps (previously stuck near 0.125) and automatically swaps the active vibe pill to **Workout** once Ascend completes or **Chill** once Descend completes after the 8-track ramp.
+- **Home screen launcher icon**: replaced the unscaled `<bitmap>` adaptive launcher foreground and monochrome XML wrappers with properly scaled `108dp` `<vector>` drawables inside the adaptive icon safe zone so the full Ensemble mark displays on home screens and themed/monochrome icons.
+
+## 1.0.4
+
+- **Persistent release signing & auto-updates**: switched GitHub Releases to signed R8-minified release APKs (`ENSEMBLE_KEYSTORE_*`), enabling in-place auto-updates with zero uninstalls from `v1.0.4` onward (~65 MB ARMv8 vs ~161 MB debug).
+- **Hardened in-app updater**: moved downloads to an app-scoped coroutine, ignored duplicate taps while busy, rethrew `CancellationException`, raised the APK size limit to 350 MB, and added a foreground fallback when background installer launch is blocked.
+- **Discord link**: updated the community invite to `https://discord.gg/xJuu37Jtp`.
+- **Release notes guard**: prevented Ensemble `1.0.4+` release notes from colliding with archived upstream Revera sections.
+
+## 1.0.3
+
+- **Startup update-dialog crash fix**: load the `ensemble_mark_*.png` raster icons directly instead of the adaptive launcher `<bitmap>` wrapper XMLs (`ic_launcher_foreground*.xml`) in `UpdateDialog`, `AboutSheet`, and `SupporterSheet`. Previously, Jetpack Compose's `painterResource` crashed immediately when `v1.0.1` opened the update dialog for `v1.0.2` (~1s after launch) or when opening About / Supporter sheets.
+- **Regression guard**: added `ComposeDrawableSafetyTest` to reject Compose `painterResource` calls pointing at non-`<vector>` XML drawables or any code references to `<bitmap>` wrapper XMLs.
+- **Release notes**: generate GitHub Release and in-app update notes automatically from `CHANGELOG.md` (with commit-history fallback since the previous tag) in both stable and nightly workflows.
+
+## 1.0.2
+
+- **Zeek Immersive & Classic DJ**: completed the Zeek Immersive glass UI and catalogue tempo matching across both Classic and Immersive Zeek screens.
+- **Zeek tempo preferences**: fixed a JVM setter declaration clash in `ZeekTempoPrefs`.
+- **Spotify links & URIs**: added handling for `spotify:` URIs, Branch links, `http`/`https` Spotify links, and structured search extras.
+
+## 1.0.1
+
+- **Zeek DJ standalone mode**: masked lingering Spotify playback context fields while standalone DJ Mode is active.
+- **Zeek DJ UI & queue**: refined the Zeek DJ screen with drag-to-reorder queue support, session persistence, and explicit context clearing.
+
+## 1.0.0
+
+- **Initial Ensemble release**: imported Ensemble source snapshot `91408e4c` with GitHub Releases auto-update checking, project links, nightly workflow, and stable release workflow (`app.ensemble.dev`).
+
+## Upstream Revera Changelog (archived)
+
+The sections below are preserved from upstream Revera before Ensemble restarted version numbering at `1.0.0`.
+
 ## 1.0.12-beta.1
 
 - **Zeek DJ sessions**: keep the shared live queue replenished, show the playing song and feedback actions before the scrollable upcoming songs, and leave room for the persistent player.
@@ -427,7 +599,7 @@ This release installs as **Myspoti**, next to Myspoti Beta if you have it.
 - **Restart the player** in the profile menu, for when the music stops responding.
 - **Battery saver**: Myspoti's own saver is independent of Android's (which already lowers the screen rate) and only follows its switch. The AMOLED theme is its own choice too, and returning to the app no longer looks up a music video for nothing.
 - **Crossfade**: no background work when it is off, and the setting is kept when the player reloads.
-- **About** in the profile menu: the version, the [Discord server](https://discord.gg/TtxSAvhUc) and the source code.
+- **About** in the profile menu: the version, the [Discord server](https://discord.gg/xJuu37Jtp) and the source code.
 - **Support Myspoti**: Myspoti is free and has no ads; you can now support it on Ko-fi from the profile menu or About. A short reminder appears a day after installing this version, then every 2 weeks; "No thanks" closes it, and nothing is locked behind a donation.
 - New versions are checked every 3 hours instead of once a day.
 - Your Library still opens Local Files and Downloaded without a connection, and the notification shows the cover of local and downloaded songs.

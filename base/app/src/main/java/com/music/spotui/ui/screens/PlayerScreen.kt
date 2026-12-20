@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.captionBarPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -462,7 +464,8 @@ fun PlayerScreen(navController: NavController) {
                 .mixSqueeze(mixPulse)
                 .mixWave(mixPulse, Color.White, androidx.compose.ui.geometry.Offset(0.5f, 0.3f))
                 .nestedScroll(pullToClose.connection)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .captionBarPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
         item {
@@ -677,6 +680,7 @@ fun PlayerScreen(navController: NavController) {
                     artistCredit = com.music.spotui.ui.components.rememberArtistCredit(displayedTrackId, outgoing?.artist ?: songSinger, Color.White.copy(alpha = 0.7f)) { a ->
                         navController.navigate(com.music.spotui.ui.components.ArtistChooser.routeOf(a))
                     },
+                    navController = navController,
                 )
 
                 // Seek bar: follows the finger while dragging, seeks once on release.
@@ -941,11 +945,19 @@ private fun contextDisplayName(np: SongPlayer.NowPlaying, fallbackName: String):
 
 /** The list name both the header and the queue sheet show (B26). */
 private fun playerContextName(playerViewModel: PlayerViewModel): String =
-    contextDisplayName(SongPlayer.nowPlaying.value, playerViewModel.currentSongAlbum.value)
+    when {
+        com.music.spotui.zeek.ZeekSetStore.active.value -> "Zeek DJ"
+        com.music.spotui.youradio.YouRadioController.state.value.active ->
+            com.music.spotui.youradio.YouRadioController.state.value.activeStationType.displayName
+        else -> contextDisplayName(SongPlayer.nowPlaying.value, playerViewModel.currentSongAlbum.value)
+    }
 
 /** "Lecture à partir de <type>" + context name, or the queue (like the official app). */
 @Composable
 private fun playingFromLabels(np: SongPlayer.NowPlaying, fallbackName: String): Pair<String, String> {
+    if (com.music.spotui.zeek.ZeekSetStore.active.value) return "PLAYING FROM DJ" to "Zeek DJ"
+    val radioState = com.music.spotui.youradio.YouRadioController.state.value
+    if (radioState.active) return "PLAYING FROM YOURADIO" to radioState.activeStationType.displayName
     if (np.provider == "queue") return stringResource(R.string.context_type_description_play_queue) to ""
     val type = np.contextUri.split(":").getOrNull(1).orEmpty()
     val name = contextDisplayName(np, fallbackName)
@@ -972,6 +984,8 @@ private fun isLikedContext(uri: String) = LIKED_CONTEXT.matches(uri)
  * Liked Songs.
  */
 private fun contextRoute(np: SongPlayer.NowPlaying): String? {
+    if (com.music.spotui.zeek.ZeekSetStore.active.value) return Routes.Zeek.route
+    if (com.music.spotui.youradio.YouRadioController.state.value.active) return Routes.YouRadio.route
     val parts = np.contextUri.split(":")
     val id = parts.getOrNull(2).orEmpty()
     // B26: opening that page again must carry the name the header shows.
@@ -1159,6 +1173,7 @@ fun PlayerInfo(
     adPlaying: Boolean = false,
     /** The words' dip through a crossfade's switch (SongBlend.wordsAlpha), read at draw. */
     wordsAlpha: () -> Float = { 1f },
+    navController: NavController? = null,
 ) {
     // The + answers in a 48 dp square around its 28 dp glyph: the end paddings give back the 10 dp.
     Row(
@@ -1220,6 +1235,61 @@ fun PlayerInfo(
                         indication = null,
                     ) { onArtistClick() } else Modifier).titleMarquee(enabled = scrolls.value, iterations = 3),
                 )
+            }
+        }
+        // DJ button beside the + / like control so starting or refreshing a DJ set is one tap away.
+        // Hidden during ads, podcasts/episodes, and radio. Tap toggles on/off (with toast),
+        // long-press opens Zeek.
+        val youRadioState by com.music.spotui.youradio.YouRadioController.state.collectAsStateWithLifecycle()
+        val djHidden = adPlaying || SongPlayer.isEpisode ||
+            youRadioState.active ||
+            com.music.spotui.radio.RadioPlayer.current() != null
+        if (!djHidden) {
+            val djCtx = LocalContext.current
+            val djActive by com.music.spotui.zeek.ZeekSetStore.active
+            val djBusy = com.music.spotui.zeek.ZeekSetActions.building.value ||
+                com.music.spotui.zeek.ZeekSetActions.queuing.value
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(com.music.spotui.ui.components.MinTouch)
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        enabled = !djBusy,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            com.music.spotui.di.Haptics.click()
+                            if (djActive) {
+                                app.ensemble.zeekvoice.ZeekSpeechController.peek()?.stop()
+                                com.music.spotui.zeek.ZeekSetStore.setActive(false)
+                                android.widget.Toast.makeText(djCtx, "Zeek DJ off", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                com.music.spotui.zeek.ZeekSetActions.buildOrReplaceQueue(djCtx)
+                            }
+                        },
+                        onLongClick = {
+                            com.music.spotui.di.Haptics.click()
+                            navController?.navigate(com.music.spotui.ui.navigation.Routes.Zeek.route) {
+                                launchSingleTop = true
+                            }
+                        },
+                    ),
+            ) {
+                if (djBusy) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = if (djActive) com.music.spotui.ui.theme.AppAccent else Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = stringResource(R.string.zeek_queue_action),
+                        tint = if (djActive) com.music.spotui.ui.theme.AppAccent else Color.White,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
         }
         // No like for a file of the device (not in the Spotify library; an extension's stream or a

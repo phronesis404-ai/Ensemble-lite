@@ -79,7 +79,7 @@ private val MeshScrim = Brush.verticalGradient(
 
 /** The four mesh colours, wrapped so the backdrop can skip recomposition. */
 @Immutable
-data class MeshPalette(val colors: List<Color>)
+data class MeshPalette(val colors: List<Color>, val isFromCover: Boolean = false)
 
 /** [from] blended into [to] by [fraction], colour by colour (a crossfade between two songs). */
 fun lerp(from: MeshPalette, to: MeshPalette, fraction: Float): MeshPalette {
@@ -244,27 +244,40 @@ fun rememberArtworkColors(imageUrl: String?): MeshPalette {
     val context = LocalContext.current
     // Not reset when the url changes: the last cover's colours stay until the new ones are known,
     // so a song change goes straight from one palette to the next, not through the stock purple.
-    var palette by remember { mutableStateOf(MeshPalette(FallbackColors)) }
+    var palette by remember { mutableStateOf(MeshPalette(FallbackColors, isFromCover = false)) }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     DisposableEffect(imageUrl) {
-        if (imageUrl == null) palette = MeshPalette(FallbackColors)
+        if (imageUrl == null) palette = MeshPalette(FallbackColors, isFromCover = false)
         var job: kotlinx.coroutines.Job? = null
-        val target = if (imageUrl == null) null else loadArtwork(context, imageUrl) { bitmap ->
-            // The quantising off the main thread (it held it ~160 ms at each song change), on a
-            // small copy of its own: Glide may recycle its bitmap once the target is cleared.
-            val small = Bitmap.createScaledBitmap(bitmap, PALETTE_PX, PALETTE_PX, true)
-            job = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-                val colors = artworkMeshColors(small)
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { palette = MeshPalette(colors) }
-            }
-        }
+        val target = if (imageUrl == null) null else loadArtwork(
+            context = context,
+            imageUrl = imageUrl,
+            onLoaded = { bitmap ->
+                // The quantising off the main thread (it held it ~160 ms at each song change), on a
+                // small copy of its own: Glide may recycle its bitmap once the target is cleared.
+                val small = Bitmap.createScaledBitmap(bitmap, PALETTE_PX, PALETTE_PX, true)
+                job = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                    val extracted = extractArtworkPalette(small)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { palette = extracted }
+                }
+            },
+            onFailed = {
+                job?.cancel()
+                palette = MeshPalette(FallbackColors, isFromCover = false)
+            },
+        )
         onDispose { job?.cancel(); target?.let { Glide.with(context.applicationContext).clear(it) } }
     }
     return palette
 }
 
-private fun loadArtwork(context: Context, imageUrl: String, onLoaded: (Bitmap) -> Unit): CustomTarget<Bitmap> =
+private fun loadArtwork(
+    context: Context,
+    imageUrl: String,
+    onLoaded: (Bitmap) -> Unit,
+    onFailed: () -> Unit,
+): CustomTarget<Bitmap> =
     Glide.with(context.applicationContext)
         .asBitmap()
         .load(imageUrl)
@@ -272,6 +285,7 @@ private fun loadArtwork(context: Context, imageUrl: String, onLoaded: (Bitmap) -
         .disallowHardwareConfig() // Palette needs pixel access
         .into(object : CustomTarget<Bitmap>() {
             override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) = onLoaded(resource)
+            override fun onLoadFailed(errorDrawable: Drawable?) = onFailed()
             override fun onLoadCleared(placeholder: Drawable?) = Unit
         })
 
@@ -294,7 +308,13 @@ private const val DRIFT_RADIANS = (PI * 0.45f).toFloat()
  * sitting under the stock purple. So the whole swatch list is read instead, and
  * any shortfall is derived from the art's own colours rather than borrowed.
  */
-fun artworkMeshColors(bitmap: Bitmap): List<Color> {
+fun artworkMeshColors(bitmap: Bitmap): List<Color> = extractArtworkPalette(bitmap).colors
+
+/**
+ * Extracts up to four distinct colours straight from [bitmap], recording whether they came from
+ * real artwork pixels ([MeshPalette.isFromCover]) instead of [FallbackColors].
+ */
+fun extractArtworkPalette(bitmap: Bitmap): MeshPalette {
     fun pull(clearFilters: Boolean): Palette =
         Palette.from(bitmap).maximumColorCount(24)
             .apply { if (clearFilters) clearFilters() }
@@ -317,11 +337,12 @@ fun artworkMeshColors(bitmap: Bitmap): List<Color> {
         .map { Color(it.rgb) }
 
     val distinct = (priority + scored).distinctEnough()
-    return when {
+    val colors = when {
         distinct.isEmpty() -> FallbackColors
         distinct.size >= 4 -> distinct.take(4)
         else -> distinct.expandedToFour()
     }
+    return MeshPalette(colors, isFromCover = distinct.isNotEmpty())
 }
 
 /** Drop near-duplicates, so the four blobs don't collapse into one wash. */

@@ -24,8 +24,9 @@ class HomeShortcutsTest {
     @Test fun aFeedLedByATitledSectionStillShowsLikedSongs() {
         val alone = homeShortcuts(null, feedEmpty = false, facet = "", likedName = "Liked Songs")
         assertEquals(Api.HomeCache.LIKED_SONGS_ID, (alone?.firstOrNull() as? HomeItem.Playlist)?.id)
-        assertEquals("Zeek", alone?.lastOrNull()?.name)
-        assertEquals(2, homeShortcuts(null, feedEmpty = false, facet = "music-chip", likedName = "L")?.size)
+        assertEquals("Zeek", alone?.getOrNull(1)?.name)
+        assertEquals("YouRadio", alone?.lastOrNull()?.name)
+        assertEquals(3, homeShortcuts(null, feedEmpty = false, facet = "music-chip", likedName = "L")?.size)
         assertEquals(null, homeShortcuts(null, feedEmpty = false, facet = "podcasts-chip", likedName = "L"))
         assertEquals(null, homeShortcuts(null, feedEmpty = true, facet = "", likedName = "L"))
     }

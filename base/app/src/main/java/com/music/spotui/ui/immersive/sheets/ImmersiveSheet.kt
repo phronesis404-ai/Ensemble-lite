@@ -105,16 +105,19 @@ fun rememberImmersiveSheetTint(imageUrl: String?): ImmersiveSheetTint {
     val hasCover = !imageUrl.isNullOrBlank()
     val colors = rememberArtworkColors(if (hasCover) spotifyImageUrl(imageUrl) ?: imageUrl else null).colors
     val seed = colors.firstOrNull() ?: Immersive.Accent
-    val target = remember(seed, hasCover) {
-        if (!hasCover) return@remember ImmersiveSheetTint(FlatSheetColor, Immersive.Accent)
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(seed.toArgb(), hsl)
-        val ground = floatArrayOf(hsl[0], hsl[1].coerceIn(0.25f, 0.6f), 0.14f)
-        val accent = floatArrayOf(hsl[0], hsl[1].coerceIn(0.55f, 1f), 0.68f)
-        ImmersiveSheetTint(
-            Color(ColorUtils.HSLToColor(ground)),
-            Color(ColorUtils.HSLToColor(accent)),
-        )
+    val target = if (!hasCover) {
+        ImmersiveSheetTint(FlatSheetColor, Immersive.Accent)
+    } else {
+        remember(seed) {
+            val hsl = FloatArray(3)
+            ColorUtils.colorToHSL(seed.toArgb(), hsl)
+            val ground = floatArrayOf(hsl[0], hsl[1].coerceIn(0.25f, 0.6f), 0.14f)
+            val accent = floatArrayOf(hsl[0], hsl[1].coerceIn(0.55f, 1f), 0.68f)
+            ImmersiveSheetTint(
+                Color(ColorUtils.HSLToColor(ground)),
+                Color(ColorUtils.HSLToColor(accent)),
+            )
+        }
     }
     val spec = if (rememberReduceMotion()) snap<Color>() else tween(ImmersiveMotion.SHEET_TINT_MS)
     val background by animateColorAsState(target.background, spec, label = "sheetTintBackground")

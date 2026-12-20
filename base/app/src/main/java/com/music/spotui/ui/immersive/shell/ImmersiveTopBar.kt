@@ -398,11 +398,19 @@ private val HeaderShape = RoundedCornerShape(bottomStart = HeaderCorner, bottomE
  * as content scrolls under; with "reduce motion" it snaps instead.
  */
 @Composable
-internal fun ImmersiveTopGlass(visible: () -> Float, modifier: Modifier, hazeState: HazeState?) {
+internal fun ImmersiveTopGlass(
+    visible: () -> Float,
+    modifier: Modifier,
+    hazeState: HazeState?,
+    cornerRadius: Dp = HeaderCorner,
+) {
     val page = LocalImmersiveBackdrop.current
     val reduce = rememberReduceMotion()
     val overscan = with(LocalDensity.current) { HeaderOverscan.roundToPx() }
-    val shape = remember(overscan) { HeaderShape }
+    val shape = remember(overscan, cornerRadius) {
+        if (cornerRadius == HeaderCorner) HeaderShape
+        else RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius)
+    }
     val glass = when {
         page != null && hazeState != null && hazeState === LocalImmersiveHaze.current ->
             Modifier.immersiveLiquidGlass(shape, page)
@@ -453,10 +461,49 @@ fun ImmersiveFloatingHeader(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalImmersiveHaze.current,
     collapse: () -> Float = { 1f },
+    cornerRadius: Dp = HeaderCorner,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    ImmersiveFloatingHeader(
+        modifier = modifier,
+        hazeState = hazeState,
+        collapse = collapse,
+        cornerRadius = cornerRadius,
+    ) {
+        Text(
+            text = title,
+            style = Immersive.Title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // The row's height is fixed: a long greeting with large text ("Good evening" at 130 %
+            // on a 320 dp phone) shrinks before it is cut, and only past that gets an ellipsis.
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                minFontSize = (Immersive.Title.fontSize.value * 0.7f).sp,
+                maxFontSize = Immersive.Title.fontSize,
+                stepSize = 0.5.sp,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            AnimatedHeaderActions(trailing)
+        }
+    }
+}
+
+/**
+ * Custom-content variant of [ImmersiveFloatingHeader] (e.g. Home swapping the greeting row for
+ * scrollable category filters while keeping the account avatar pinned on the right).
+ */
+@Composable
+fun ImmersiveFloatingHeader(
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = LocalImmersiveHaze.current,
+    collapse: () -> Float = { 1f },
+    cornerRadius: Dp = HeaderCorner,
+    content: @Composable RowScope.() -> Unit,
+) {
     Box(modifier.fillMaxWidth().holdsTouches()) {
-        ImmersiveTopGlass(collapse, Modifier.matchParentSize(), hazeState)
+        ImmersiveTopGlass(collapse, Modifier.matchParentSize(), hazeState, cornerRadius)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -465,23 +512,7 @@ fun ImmersiveFloatingHeader(
                 .padding(start = Immersive.Gutter, end = Immersive.Gutter - 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                style = Immersive.Title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // The row's height is fixed: a long greeting with large text ("Good evening" at 130 %
-                // on a 320 dp phone) shrinks before it is cut, and only past that gets an ellipsis.
-                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                    minFontSize = (Immersive.Title.fontSize.value * 0.7f).sp,
-                    maxFontSize = Immersive.Title.fontSize,
-                    stepSize = 0.5.sp,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            if (trailing != null) {
-                AnimatedHeaderActions(trailing)
-            }
+            AnimatedHeaderActions(content)
         }
     }
 }

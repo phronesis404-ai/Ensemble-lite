@@ -55,21 +55,24 @@ class NowPlayingWidget : AppWidgetProvider() {
             if (next == shown) return
             shown = next
             val app = context.applicationContext
-            val manager = AppWidgetManager.getInstance(app)
-            val ids = manager.getAppWidgetIds(ComponentName(app, NowPlayingWidget::class.java))
-            if (ids.isEmpty()) return
-            render(app, manager, ids)
-            if (coverUrl != null && coverUrl != this.coverUrl) io.launch {
-                val bmp = runCatching {
-                    http.newCall(Request.Builder().url(coverUrl).build()).execute().use { r ->
-                        BitmapFactory.decodeStream(r.body.byteStream())?.let { Bitmap.createScaledBitmap(it, 160, 160, true) }
-                    }
-                }.getOrNull() ?: return@launch
-                // A later track may have replaced it meanwhile.
-                if (shown.coverUrl != coverUrl) return@launch
-                cover = bmp
-                this@Companion.coverUrl = coverUrl
+            // Run AppWidgetManager IPC off the main thread so play/pause never stalls UI frames.
+            io.launch {
+                val manager = AppWidgetManager.getInstance(app)
+                val ids = manager.getAppWidgetIds(ComponentName(app, NowPlayingWidget::class.java))
+                if (ids.isEmpty()) return@launch
                 render(app, manager, ids)
+                if (coverUrl != null && coverUrl != this@Companion.coverUrl) {
+                    val bmp = runCatching {
+                        http.newCall(Request.Builder().url(coverUrl).build()).execute().use { r ->
+                            BitmapFactory.decodeStream(r.body.byteStream())?.let { Bitmap.createScaledBitmap(it, 160, 160, true) }
+                        }
+                    }.getOrNull() ?: return@launch
+                    // A later track may have replaced it meanwhile.
+                    if (shown.coverUrl != coverUrl) return@launch
+                    cover = bmp
+                    this@Companion.coverUrl = coverUrl
+                    render(app, manager, ids)
+                }
             }
         }
 
@@ -84,6 +87,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(R.id.widget_previous, action(context, ACTION_PREVIOUS, 1))
                 setOnClickPendingIntent(R.id.widget_play, action(context, ACTION_TOGGLE, 2))
                 setOnClickPendingIntent(R.id.widget_next, action(context, ACTION_NEXT, 3))
+                val zeekIntent = android.content.Intent(context, app.myspoti.MainActivity::class.java).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(com.music.spotui.zeek.AppLaunchBridge.EXTRA_DEST, com.music.spotui.zeek.AppLaunchBridge.DEST_ZEEK)
+                }
+                setOnClickPendingIntent(
+                    R.id.widget_zeek,
+                    PendingIntent.getActivity(context, 5, zeekIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                )
                 val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
                 if (open != null) setOnClickPendingIntent(R.id.widget_root,
                     PendingIntent.getActivity(context, 4, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

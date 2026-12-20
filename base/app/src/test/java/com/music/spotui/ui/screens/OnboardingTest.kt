@@ -25,8 +25,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The first launch: the music account is chosen before any sign-in, Spotify's sign-in is asked only
- * for Spotify, someone already signed in is asked nothing again, and the Nightly build always uses
- * the single Classic presentation.
+ * for Spotify, someone already signed in is asked nothing again, and the "new look" popup never
+ * follows an onboarding whose look step asked it already (it stays for an existing user who never saw it).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -63,7 +63,7 @@ class OnboardingTest {
         assertEquals(Entry.SETUP, entry(signedIn = true, chosen = true, provider = AccountProviders.SPOTIFY))
         val steps = Setup.steps(app)
         assertFalse(STEP_ACCOUNT in steps)
-        assertEquals(listOf(STEP_INTRO, STEP_QUALITY, STEP_PERMISSIONS, STEP_EXTENSIONS), steps)
+        assertEquals(listOf(STEP_INTRO, STEP_LOOK, STEP_QUALITY, STEP_PERMISSIONS, STEP_OBSIDIAN, STEP_EXTENSIONS), steps)
     }
 
     @Test fun `no account or YouTube Music opens with no Spotify sign-in`() {
@@ -82,7 +82,7 @@ class OnboardingTest {
     @Test fun `someone already signed in is asked nothing again`() {
         // An update: signed in, every step seen. Straight to the app, no choice, no sign-in.
         prefs("myspoti_prefs").edit().putBoolean("SetupDone", true).putBoolean("SetupExtensionsSeen", true)
-            .putBoolean("SetupAccountSeen", true).commit()
+            .putBoolean("SetupAccountSeen", true).putBoolean("SetupObsidianSeen", true).commit()
         com.music.spotui.data.preferences.setQualityChosen(app)
         LookPref.setChosen(app)
         assertFalse(Setup.needed(app))
@@ -102,9 +102,27 @@ class OnboardingTest {
         assertEquals(Entry.WELCOME, entry(signedIn = false, chosen = true, provider = AccountProviders.NONE, tv = true))
     }
 
-    @Test fun `immersive look preferences are normalized to Classic`() {
-        LookPref.set(app, Look.IMMERSIVE)
-        assertEquals(Look.CLASSIC, LookPref.look)
+    @Test fun `the new look popup never follows the onboarding`() {
+        // A new install: not offered yet. Never over the onboarding's steps.
+        assertFalse(LookPref.offered)
+        assertFalse(Onboarding.lookOfferShown(Entry.SETUP, false, false, false, LookPref.offered, tv = false))
+        assertFalse(Onboarding.lookOfferShown(Entry.WELCOME, false, false, false, LookPref.offered, tv = false))
+        // The look step's Continue: the popup is spent at once, without the activity starting again.
+        LookPref.setChosen(app)
+        assertTrue(LookPref.offered)
+        assertFalse(Onboarding.lookOfferShown(Entry.APP, false, false, false, LookPref.offered, tv = false))
+        assertTrue(LookPref.isOffered(app))
+    }
+
+    @Test fun `an existing user who never saw the popup still gets it, once`() {
+        LookPref.clearOffered(app)
+        assertTrue(Onboarding.lookOfferShown(Entry.APP, false, false, false, LookPref.offered, tv = false))
+        // Not over a sign-in page, the picture-in-picture window, or on a TV.
+        assertFalse(Onboarding.lookOfferShown(Entry.APP, false, true, false, LookPref.offered, tv = false))
+        assertFalse(Onboarding.lookOfferShown(Entry.APP, false, false, true, LookPref.offered, tv = false))
+        assertFalse(Onboarding.lookOfferShown(Entry.APP, false, false, false, LookPref.offered, tv = true))
+        LookPref.setOffered(app)
+        assertFalse(Onboarding.lookOfferShown(Entry.APP, false, false, false, LookPref.offered, tv = false))
     }
 
     /** The account choice drawn before any sign-in: Spotify's sign-in is said to come next, Continue hands over. */
@@ -127,4 +145,5 @@ class OnboardingTest {
     }
 
     @Test fun `the account choice before the sign-in, Classic`() = accountChoice(Look.CLASSIC)
+    @Test fun `the account choice before the sign-in, Immersive`() = accountChoice(Look.IMMERSIVE)
 }

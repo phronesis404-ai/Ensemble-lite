@@ -41,7 +41,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:banner="@drawable/tv_banner"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Spotifу"
+        android:theme="@style/Theme.Ensemble"
         android:networkSecurityConfig="@xml/network_security_config">
         <!-- Samsung DeX: the app keeps running (and playing) when the window moves to or from DeX. -->
         <meta-data android:name="com.samsung.android.keepalive.density" android:value="true" />
@@ -100,7 +100,7 @@
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Spotifу">
+            android:theme="@style/Theme.Ensemble">
             <!-- Desktop windows (Samsung DeX, freeform): opens in a landscape window, resizable. -->
             <layout
                 android:defaultWidth="1100dp"
@@ -135,33 +135,33 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="orpheon-pass" />
             </intent-filter>
-            <!-- No autoVerify: these are Spotify's domains, verification can never
-                 pass for this app. spotify.link / spoti.fi short links (how the official
-                 apps share a collaborative playlist invitation) are offered too: the id and
-                 the invitation token (pt) are only in the redirect target, which the app
-                 resolves itself (InviteLinks). -->
+            <!-- Handle spotify: URIs directly (spotify:track:..., spotify:album:..., spotify:playlist:...,
+                 spotify:artist:..., spotify:show:..., spotify:episode:..., spotify:audiobook:...,
+                 spotify:user:...) just like the official Spotify app. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="open.spotify.com" />
-                <data
-                    android:scheme="https"
-                    android:host="spotify.com" />
-                <data
-                    android:scheme="https"
-                    android:host="www.spotify.com" />
-                <data
-                    android:scheme="https"
-                    android:host="play.spotify.com" />
-                <data
-                    android:scheme="https"
-                    android:host="spotify.link" />
-                <data
-                    android:scheme="https"
-                    android:host="spoti.fi" />
+                <data android:scheme="spotify" />
+            </intent-filter>
+            <!-- No autoVerify: these are Spotify's domains, verification can never
+                 pass for this app (users opt in under Settings > Apps > Ensemble >
+                 Open by default). spotify.link / spotify.app.link / spoti.fi short links
+                 (including Branch content-linking wrappers and collaborative-playlist
+                 invitations) are offered too and resolved by InviteLinks / SpotifyLinks. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="open.spotify.com" />
+                <data android:host="spotify.com" />
+                <data android:host="www.spotify.com" />
+                <data android:host="play.spotify.com" />
+                <data android:host="spotify.link" />
+                <data android:host="spotify.app.link" />
+                <data android:host="spoti.fi" />
             </intent-filter>
         </activity>
 
@@ -231,14 +231,14 @@
             android:name="com.music.spotui.ui.screens.AccountBrowser"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@style/Theme.Spotifу" />
+            android:theme="@style/Theme.Ensemble" />
         <!-- Spotify's consent page for a Connect device (a Sonos), over the device picker. -->
         <activity
             android:name="com.music.spotui.connect.DesktopConsentActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Spotifу" />
+            android:theme="@style/Theme.Ensemble" />
         <!-- Per-app language on Android 12 and older (AppCompat stores the choice). -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -271,6 +271,29 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_now_playing_info" />
         </receiver>
+        <!-- Compact 2x1 home-screen widget for one-tap Zeek DJ launch. -->
+        <receiver
+            android:name="com.music.spotui.widget.ZeekDjWidget"
+            android:exported="false"
+            android:label="Zeek DJ">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_zeek_dj_info" />
+        </receiver>
+        <!-- Quick Settings tile for instant Zeek DJ access from the notification shade. -->
+        <service
+            android:name="com.music.spotui.zeek.ZeekTileService"
+            android:exported="true"
+            android:icon="@drawable/msp_ic_notification"
+            android:label="Zeek DJ"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- The watch's app (same id and signature) asks for the account's session, playlists, songs and extensions. -->
         <service android:name="com.music.spotui.wear.WearLinkService" android:exported="true">
             <intent-filter>

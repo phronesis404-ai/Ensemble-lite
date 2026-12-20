@@ -35,6 +35,16 @@ data class LocalTrack(
     val speech: Boolean = false,
     /** The stream's MIME type when its address does not tell it (an HLS radio station), null otherwise. */
     val mimeType: String? = null,
+    /** MediaStore file size in bytes (0 when unknown or not a device file). */
+    val sizeBytes: Long = 0L,
+    /** MediaStore bitrate in bits/sec when reported by Android (0 when unknown). */
+    val bitrateBps: Int = 0,
+    /** MediaStore modification timestamp in epoch seconds (used only for metadata cache keys). */
+    val dateModifiedSec: Long = 0L,
+    /** MediaStore display file name, e.g. "01 - Track.flac" (empty when unknown). */
+    val displayName: String = "",
+    /** Normalized 12-char ISRC read strictly read-only from file header tags, when available. */
+    val isrc: String? = null,
 )
 
 /** The device's music files, read through MediaStore (no file access beyond audio). */
@@ -47,6 +57,11 @@ object LocalMusic {
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     @Volatile private var cache: List<LocalTrack>? = null
+
+    /** Drops the in-memory MediaStore cache so the next [tracks] call re-queries the device. */
+    fun invalidateCache() {
+        cache = null
+    }
 
     /** The tracks shown in Local Files: all of them but those of the folders left out ([LocalFolders]). */
     suspend fun tracks(context: Context, refresh: Boolean = false): List<LocalTrack> {
@@ -63,12 +78,23 @@ object LocalMusic {
         if (!hasPermission(context)) return@withContext emptyList()
         cache?.takeIf { !refresh }?.let { return@withContext it }
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.RELATIVE_PATH, MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.IS_PODCAST, MediaStore.Audio.Media.IS_AUDIOBOOK,
-        )
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.TITLE)
+            add(MediaStore.Audio.Media.ARTIST)
+            add(MediaStore.Audio.Media.ALBUM)
+            add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.ALBUM_ID)
+            add(MediaStore.Audio.Media.RELATIVE_PATH)
+            add(MediaStore.Audio.Media.TRACK)
+            add(MediaStore.Audio.Media.IS_PODCAST)
+            add(MediaStore.Audio.Media.IS_AUDIOBOOK)
+            add(MediaStore.Audio.Media.MIME_TYPE)
+            add(MediaStore.Audio.Media.SIZE)
+            add(MediaStore.Audio.Media.DATE_MODIFIED)
+            add(MediaStore.Audio.Media.DISPLAY_NAME)
+            if (Build.VERSION.SDK_INT >= 30) add(MediaStore.Audio.Media.BITRATE)
+        }.toTypedArray()
         val out = ArrayList<LocalTrack>()
         // Android's index decides what is "music": a phone full of recorded or downloaded audio can
         // come back empty while another player lists those very files (reported: 29 tracks with a
@@ -94,6 +120,11 @@ object LocalMusic {
             val iTrack = c.getColumnIndex(MediaStore.Audio.Media.TRACK)
             val iPodcast = c.getColumnIndex(MediaStore.Audio.Media.IS_PODCAST)
             val iBook = c.getColumnIndex(MediaStore.Audio.Media.IS_AUDIOBOOK)
+            val iMime = c.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
+            val iSize = c.getColumnIndex(MediaStore.Audio.Media.SIZE)
+            val iMod = c.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
+            val iName = c.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+            val iBitrate = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.BITRATE) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 val artist = c.getString(iArtist)?.takeIf { it != MediaStore.UNKNOWN_STRING }.orEmpty()
@@ -108,6 +139,11 @@ object LocalMusic {
                     folder = if (iPath >= 0) c.getString(iPath).orEmpty() else "",
                     trackNo = if (iTrack >= 0 && !c.isNull(iTrack)) c.getInt(iTrack).coerceAtLeast(0) else 0,
                     speech = (iPodcast >= 0 && c.getInt(iPodcast) != 0) || (iBook >= 0 && c.getInt(iBook) != 0),
+                    mimeType = if (iMime >= 0 && !c.isNull(iMime)) c.getString(iMime) else null,
+                    sizeBytes = if (iSize >= 0 && !c.isNull(iSize)) c.getLong(iSize).coerceAtLeast(0L) else 0L,
+                    bitrateBps = if (iBitrate >= 0 && !c.isNull(iBitrate)) c.getInt(iBitrate).coerceAtLeast(0) else 0,
+                    dateModifiedSec = if (iMod >= 0 && !c.isNull(iMod)) c.getLong(iMod).coerceAtLeast(0L) else 0L,
+                    displayName = if (iName >= 0 && !c.isNull(iName)) c.getString(iName).orEmpty() else "",
                 )
             }
         }
@@ -166,3 +202,76 @@ object LocalFolders {
         p.edit().putStringSet(KEY_OUT, out).apply()
     }
 }
+
+/** Sort order for the Offline library screen (Classic and Immersive). */
+enum class LocalTrackSort {
+    /** Album A→Z (unknown/blank albums last), then disc/track number, then title. */
+    ALBUM,
+    /** Title A→Z, then artist, then album. */
+    ALPHABETICAL,
+    /** Artist A→Z (unknown/blank artists last), then album, then disc/track number, then title. */
+    ARTIST;
+
+    fun sort(tracks: List<LocalTrack>): List<LocalTrack> {
+        val text = textOrder.get()!!
+        fun cmpText(a: String, b: String): Int = text.compare(a, b)
+        fun cleanTag(value: String): String =
+            if (value.isBlank() || value.equals(MediaStore.UNKNOWN_STRING, ignoreCase = true)) "" else value
+        fun cmpTagBlankLast(a: String, b: String): Int {
+            val ca = cleanTag(a)
+            val cb = cleanTag(b)
+            return when {
+                ca.isEmpty() != cb.isEmpty() -> if (ca.isEmpty()) 1 else -1
+                ca.isEmpty() -> 0
+                else -> cmpText(ca, cb)
+            }
+        }
+        fun cmpTrackNo(a: LocalTrack, b: LocalTrack): Int {
+            val ta = a.trackNo.takeIf { it > 0 } ?: Int.MAX_VALUE
+            val tb = b.trackNo.takeIf { it > 0 } ?: Int.MAX_VALUE
+            return ta.compareTo(tb)
+        }
+        return when (this) {
+            ALBUM -> tracks.sortedWith { a, b ->
+                cmpTagBlankLast(a.album, b.album).takeIf { it != 0 }
+                    ?: cmpTrackNo(a, b).takeIf { it != 0 }
+                    ?: cmpText(a.title, b.title).takeIf { it != 0 }
+                    ?: cmpTagBlankLast(a.artist, b.artist)
+            }
+            ALPHABETICAL -> tracks.sortedWith { a, b ->
+                cmpText(a.title, b.title).takeIf { it != 0 }
+                    ?: cmpTagBlankLast(a.artist, b.artist).takeIf { it != 0 }
+                    ?: cmpTagBlankLast(a.album, b.album)
+            }
+            ARTIST -> tracks.sortedWith { a, b ->
+                cmpTagBlankLast(a.artist, b.artist).takeIf { it != 0 }
+                    ?: cmpTagBlankLast(a.album, b.album).takeIf { it != 0 }
+                    ?: cmpTrackNo(a, b).takeIf { it != 0 }
+                    ?: cmpText(a.title, b.title)
+            }
+        }
+    }
+
+    companion object {
+        private val textOrder = ThreadLocal.withInitial {
+            java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+        }
+
+        fun fromStored(name: String?): LocalTrackSort =
+            entries.firstOrNull { it.name == name } ?: ALPHABETICAL
+    }
+}
+
+/** Persisted sort order for Offline tracks. */
+object LocalSortPref {
+    private const val PREFS = "local_sort"
+    private const val KEY_SORT = "sort"
+
+    fun load(context: Context): LocalTrackSort =
+        LocalTrackSort.fromStored(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SORT, null))
+
+    fun save(context: Context, sort: LocalTrackSort) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SORT, sort.name).apply()
+    }
+}
+

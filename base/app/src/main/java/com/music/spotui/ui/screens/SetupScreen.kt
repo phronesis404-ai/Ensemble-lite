@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,26 +96,35 @@ import com.music.spotui.ui.navigation.isImmersive
 object Setup {
     private const val KEY = "SetupDone"
     private const val EXTENSIONS_KEY = "SetupExtensionsSeen"
+    private const val OBSIDIAN_KEY = "SetupObsidianSeen"
     private const val ACCOUNT_KEY = "SetupAccountSeen"
-    /** Whether the one-time permissions, audio quality, account and extensions setup remains. */
+    /** The permissions step, the sound quality one, the look one, the music account one, the Obsidian one, or the extensions one (each new step is shown once after the update too). */
     fun needed(context: Context) = !permissionsDone(context) || !com.music.spotui.data.preferences.isQualityChosen(context) ||
-        !extensionsSeen(context) || !accountSeen(context)
+        !com.music.spotui.data.preferences.LookPref.isChosen(context) || !extensionsSeen(context) ||
+        (!obsidianSeen(context) && !com.music.spotui.extensions.ObsidianSource.isAvailable()) || !accountSeen(context)
     fun accountSeen(context: Context) = prefs(context).getBoolean(ACCOUNT_KEY, false)
     fun setAccountSeen(context: Context) = prefs(context).edit().putBoolean(ACCOUNT_KEY, true).apply()
     fun permissionsDone(context: Context) = prefs(context).getBoolean(KEY, false)
     fun done(context: Context) = prefs(context).edit().putBoolean(KEY, true).apply()
     fun extensionsSeen(context: Context) = prefs(context).getBoolean(EXTENSIONS_KEY, false)
+    fun obsidianSeen(context: Context) = prefs(context).getBoolean(OBSIDIAN_KEY, false)
+    fun setObsidianSeen(context: Context) = prefs(context).edit().putBoolean(OBSIDIAN_KEY, true).apply()
     /**
-     * The remaining setup steps: intro, account choice, sound quality, permissions, then optional
-     * extensions. The Nightly build uses one standard presentation and has no look-selection step.
+     * The steps still to show, in order: how Myspoti works (first setup only), the look, the music
+     * account (only for someone who has not chosen it: a new install chooses it before signing in,
+     * see [Onboarding]), the sound quality, the permissions, Obsidian (third-party audio source
+     * for Zeek DJ when not installed yet), then the extensions (last, so the end of the setup leads
+     * straight to their page); each skipped when done before an update.
      */
     internal fun steps(context: Context): List<Int> {
         val needPerms = !permissionsDone(context)
         return listOfNotNull(
             STEP_INTRO.takeIf { needPerms },
+            STEP_LOOK.takeIf { !com.music.spotui.data.preferences.LookPref.isChosen(context) },
             STEP_ACCOUNT.takeIf { !accountSeen(context) },
             STEP_QUALITY.takeIf { !com.music.spotui.data.preferences.isQualityChosen(context) },
             STEP_PERMISSIONS.takeIf { needPerms },
+            STEP_OBSIDIAN.takeIf { !obsidianSeen(context) && !com.music.spotui.extensions.ObsidianSource.isAvailable() },
             STEP_EXTENSIONS.takeIf { !extensionsSeen(context) },
         ).ifEmpty { listOf(STEP_PERMISSIONS) }
     }
@@ -130,13 +141,13 @@ private fun granted(context: Context, permission: String) =
 @Composable
 fun SetupScreen(onDone: () -> Unit) {
     val context = LocalContext.current
-    // The steps of [Setup.steps], fixed for this run. The UI uses the single Classic presentation.
+    // The steps of [Setup.steps], fixed for this run. Every step after the look is drawn in the look chosen there.
     val order = remember { Setup.steps(context) }
     var index by remember { mutableIntStateOf(0) }
     val steps = order.size
     fun next() { if (index + 1 < order.size) index++ else onDone() }
     val reduce = com.music.spotui.ui.look.rememberReduceMotion()
-    // Back goes to the previous setup step.
+    // Back goes to the previous step (the look can be changed again from there).
     androidx.activity.compose.BackHandler(enabled = index > 0) { index-- }
     val immersive = isImmersive()
     Box(Modifier.fillMaxSize().background(if (immersive) Immersive.Page else AppBackground)) {
@@ -167,7 +178,14 @@ fun SetupScreen(onDone: () -> Unit) {
                         com.music.spotui.data.preferences.setQualityChosen(context)
                         next()
                     })
+                    STEP_LOOK -> com.music.spotui.ui.look.LookStep(onNext = {
+                        com.music.spotui.data.preferences.LookPref.setChosen(context)
+                        next()
+                    })
                     STEP_ACCOUNT -> AccountStep(onNext = { Setup.setAccountSeen(context); next() })
+                    STEP_OBSIDIAN -> ObsidianStep(
+                        onNext = { Setup.setObsidianSeen(context); next() },
+                    )
                     STEP_EXTENSIONS -> ExtensionsStep(
                         onBrowse = {
                             Setup.setExtensionsSeen(context)
@@ -184,10 +202,12 @@ fun SetupScreen(onDone: () -> Unit) {
 }
 
 internal const val STEP_INTRO = 0
+internal const val STEP_LOOK = 1
 internal const val STEP_QUALITY = 2
 internal const val STEP_EXTENSIONS = 3
 internal const val STEP_PERMISSIONS = 4
 internal const val STEP_ACCOUNT = 5
+internal const val STEP_OBSIDIAN = 6
 
 /**
  * The first launch, before any sign-in: the music account, on the setup's backdrop. [onDone] once
@@ -422,6 +442,101 @@ private fun ExtensionsStep(onBrowse: () -> Unit, onLater: () -> Unit) {
         Column(Modifier.riseIn(row), horizontalAlignment = Alignment.CenterHorizontally) {
             SetupButton(stringResource(R.string.setup_ext_browse), onBrowse, Modifier.fillMaxWidth().height(50.dp))
             SetupLinkButton(stringResource(R.string.setup_ext_home), onLater, Modifier.fillMaxWidth().height(48.dp))
+        }
+    }
+}
+
+/**
+ * Prompts new installs (and upgrades without Obsidian) to install the third-party Obsidian
+ * extension from `phronesis404-ai/ensemble-extensions` so Zeek DJ works out of the box.
+ */
+@Composable
+private fun ObsidianStep(onNext: () -> Unit) {
+    val registry by com.music.spotui.extensions.Extensions.registry.collectAsStateWithLifecycle()
+    val installState by com.music.spotui.extensions.ObsidianSource.installState.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val installed = remember(registry) { com.music.spotui.extensions.ObsidianSource.isAvailable() }
+    val immersive = isImmersive()
+    val accent = if (immersive) Immersive.Accent else AppAccent
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        var row = 0
+        SetupTitle(stringResource(R.string.setup_obsidian_title), Modifier.riseIn(row++))
+        SetupSubtitle(stringResource(R.string.setup_obsidian_subtitle), Modifier.riseIn(row++))
+        Spacer(Modifier.height(8.dp))
+        InfoRow(Icons.Rounded.Headphones, stringResource(R.string.setup_obsidian_dj_title), stringResource(R.string.setup_obsidian_dj_detail), Modifier.riseIn(row++))
+        InfoRow(Icons.Rounded.VerifiedUser, stringResource(R.string.setup_obsidian_repo_title), stringResource(R.string.setup_obsidian_repo_detail), Modifier.riseIn(row++))
+        InfoRow(Icons.Rounded.Extension, stringResource(R.string.setup_obsidian_optional_title), stringResource(R.string.setup_obsidian_optional_detail), Modifier.riseIn(row++))
+
+        if (installed || installState.status != null || installState.error != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.riseIn(row++).setupCard().padding(14.dp),
+            ) {
+                when {
+                    installed -> Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                    installState.installing -> androidx.compose.material3.CircularProgressIndicator(
+                        color = accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                val text = when {
+                    installState.error != null -> installState.error!!
+                    installState.status != null -> installState.status!!
+                    else -> "Obsidian is installed and ready for Zeek DJ."
+                }
+                Text(
+                    text,
+                    color = if (installState.error != null) Color(0xFFFF8A80) else if (immersive) Color.White else AppText,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = if (installed || installState.installing) 10.dp else 0.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Column(Modifier.riseIn(row), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (installed) {
+                SetupButton(stringResource(R.string.setup_continue), onNext, Modifier.fillMaxWidth().height(50.dp))
+            } else {
+                Button(
+                    onClick = { scope.launch { com.music.spotui.extensions.ObsidianSource.installFromOfficialRepo() } },
+                    enabled = !installState.installing,
+                    shape = if (immersive) Immersive.Button else ButtonDefaults.shape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (immersive) Color.White else AppAccent,
+                        contentColor = Color.Black,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                    if (installState.installing) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = Color.Black,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.setup_obsidian_installing),
+                            fontFamily = if (immersive) com.music.spotui.ui.look.ImmersiveSans else null,
+                            fontSize = 16.sp,
+                            fontWeight = if (immersive) FontWeight.SemiBold else FontWeight.Bold,
+                        )
+                    } else {
+                        Text(
+                            stringResource(if (installState.error != null) R.string.setup_obsidian_retry else R.string.setup_obsidian_install),
+                            fontFamily = if (immersive) com.music.spotui.ui.look.ImmersiveSans else null,
+                            fontSize = 16.sp,
+                            fontWeight = if (immersive) FontWeight.SemiBold else FontWeight.Bold,
+                        )
+                    }
+                }
+                SetupLinkButton(stringResource(R.string.setup_obsidian_skip), onNext, Modifier.fillMaxWidth().height(48.dp))
+            }
         }
     }
 }

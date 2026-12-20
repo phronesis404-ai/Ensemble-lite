@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: Android CI run containing the spotifu-debug artifact
+        description: Android CI run containing the myspoti-debug artifact
         required: true
         default: "49346050570"
       release_tag:
@@ -27,7 +27,7 @@ jobs:
       - name: Download CI APK artifact
         uses: actions/download-artifact@v7
         with:
-          name: spotifu-debug
+          name: myspoti-debug
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.source_run_id }}
           path: downloaded-apks
@@ -58,7 +58,7 @@ jobs:
               *universal*) abi=universal ;;
               *) abi="${name%.apk}" ;;
             esac
-            cp "$apk" "release-apks/Spotifу-${version}-DEBUG-TEST-run-${SOURCE_RUN_ID}-${abi}.apk"
+            cp "$apk" "release-apks/Ensemble-${version}-DEBUG-TEST-run-${SOURCE_RUN_ID}-${abi}.apk"
           done
           ls -lh release-apks
 

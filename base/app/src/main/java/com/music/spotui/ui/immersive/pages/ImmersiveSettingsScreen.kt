@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -260,6 +262,23 @@ private fun SourcesPage(navController: NavController, back: () -> Unit) {
     val none = com.music.spotui.extensions.Extensions.sources(app.myspoti.extensions.Action.AUDIO_SOURCE).isEmpty() &&
         com.music.spotui.extensions.Extensions.sources(app.myspoti.extensions.Action.DOWNLOAD_SOURCE).isEmpty()
     ImmersivePage(title = stringResource(R.string.settings_sources_tab), onBack = back) {
+        immersiveGroup("obsidian-source") {
+            row {
+                com.music.spotui.ui.screens.ObsidianInAppSourceCard(
+                    look = ImmersiveSourceLook,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+        immersiveGroup("local-files-source") {
+            row {
+                com.music.spotui.ui.screens.LocalFilesInAppSourceCard(
+                    look = ImmersiveSourceLook,
+                    onOpenLocalFiles = { navController.navigate(com.music.spotui.ui.navigation.Routes.LocalFiles.route) },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
         sourcesGroup(app.myspoti.extensions.Action.AUDIO_SOURCE, navController)
         sourcesGroup(app.myspoti.extensions.Action.DOWNLOAD_SOURCE, navController)
         // Where searches, albums and artists come from: the metadata providers, in their order.
@@ -476,6 +495,24 @@ private fun LibraryPage(navController: NavController, back: () -> Unit) {
                     onChecked = { com.music.spotui.data.preferences.LocalFilesPref.set(ctx, it) },
                     detail = stringResource(R.string.settings_local_files_shown_detail),
                 )
+            }
+            row {
+                ImmersiveSwitchRow(
+                    stringResource(R.string.settings_local_match_title),
+                    checked = com.music.spotui.data.local.LocalLibraryBridge.matchEnabled,
+                    onChecked = { com.music.spotui.data.local.LocalLibraryBridge.setMatchEnabled(ctx, it) },
+                    detail = stringResource(R.string.settings_local_match_detail),
+                )
+            }
+            if (com.music.spotui.data.local.LocalLibraryBridge.matchEnabled) {
+                row {
+                    ImmersiveSwitchRow(
+                        stringResource(R.string.settings_local_prefer_better_title),
+                        checked = com.music.spotui.data.local.LocalLibraryBridge.preferLocalWhenBetter,
+                        onChecked = { com.music.spotui.data.local.LocalLibraryBridge.setPreferLocalWhenBetter(ctx, it) },
+                        detail = stringResource(R.string.settings_local_prefer_better_detail),
+                    )
+                }
             }
             // Live Radio: adds the pinned Library row under Local Files (see com.music.spotui.radio).
             row {
@@ -787,6 +824,38 @@ private fun DownloadsPage(navController: NavController, open: (SettingsPage) -> 
     val registry by com.music.spotui.extensions.Extensions.registry.collectAsStateWithLifecycle()
     val ext = remember(registry) { com.music.spotui.extensions.Extensions.sectionPlacement(app.myspoti.extensions.SettingSection.DOWNLOADS) }
     val extHeader = ext?.let { stringResource(R.string.ext_section_settings, it.name) }
+    val publicSetting = com.music.spotui.data.preferences.isPublicDownloads(ctx)
+    val allFilesGranted = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+        android.os.Environment.isExternalStorageManager()
+    var customFolderName by remember {
+        mutableStateOf(
+            com.music.spotui.data.offline.OfflineStore.activeCustomFolderUri(ctx)?.let {
+                com.music.spotui.data.preferences.downloadFolderName(ctx)
+                    ?: com.music.spotui.data.offline.OfflineStore.folderDisplayName(android.net.Uri.parse(it))
+            },
+        )
+    }
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            val label = com.music.spotui.data.offline.OfflineStore.saveCustomFolder(ctx, pickedUri)
+            if (label != null) {
+                customFolderName = label
+                android.widget.Toast.makeText(
+                    ctx,
+                    ctx.getString(R.string.settings_download_folder_saved, label),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                android.widget.Toast.makeText(
+                    ctx,
+                    ctx.getString(R.string.settings_download_folder_failed),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
     ImmersivePage(title = stringResource(R.string.settings_section_downloads), onBack = back) {
         if (ext?.hidesAppQuality != true) immersiveGroup("quality", footerRes = R.string.quality_download_detail) {
             row {
@@ -817,26 +886,48 @@ private fun DownloadsPage(navController: NavController, open: (SettingsPage) -> 
                     onChecked = { com.music.spotui.data.preferences.LyricsOfflinePref.set(ctx, it) }, detail = stringResource(R.string.settings_download_lyrics_detail))
             }
         }
-        // Songs as plain files in the phone's Download folder, visible in the file manager.
+        // Songs as plain files in the phone's Download folder, visible in the file manager,
+        // or in a user-selected folder via Android's folder picker.
         immersiveGroup("visible") {
             row {
-                val public = com.music.spotui.data.preferences.isPublicDownloads(ctx)
-                val granted = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-                    android.os.Environment.isExternalStorageManager()
-                ImmersiveSwitchRow(stringResource(R.string.settings_download_public_title), checked = public,
+                ImmersiveSwitchRow(stringResource(R.string.settings_download_public_title), checked = publicSetting,
                     onChecked = {
                         com.music.spotui.data.preferences.setPublicDownloads(ctx, it)
                         com.music.spotui.data.offline.OfflineStore.refreshPublicMode(ctx)
                         // All files access exists only on Android 11+: on older phones the
                         // toggle simply stays without effect (the store falls back to private).
-                        if (it && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !granted) {
+                        if (it && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && !allFilesGranted) {
                             ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                                 data = android.net.Uri.fromParts("package", ctx.packageName, null)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                             })
                         }
                     },
-                    detail = stringResource(if (public && !granted) R.string.settings_download_public_needs_access else R.string.settings_download_public_detail))
+                    detail = stringResource(if (publicSetting && !allFilesGranted) R.string.settings_download_public_needs_access else R.string.settings_download_public_detail))
+            }
+            row {
+                val folderDetail = when {
+                    customFolderName != null -> stringResource(R.string.settings_download_folder_custom, customFolderName!!)
+                    publicSetting && allFilesGranted -> stringResource(R.string.settings_download_folder_default_public)
+                    else -> stringResource(R.string.settings_download_folder_default_private)
+                }
+                ImmersiveGroupRow(
+                    title = stringResource(R.string.settings_download_folder_title),
+                    detail = folderDetail,
+                    chevron = true,
+                    onClick = { folderPicker.launch(null) },
+                )
+            }
+            if (customFolderName != null) {
+                row {
+                    ImmersiveGroupRow(
+                        title = stringResource(R.string.settings_download_folder_reset),
+                        onClick = {
+                            com.music.spotui.data.offline.OfflineStore.clearCustomFolder(ctx)
+                            customFolderName = null
+                        },
+                    )
+                }
             }
         }
         // Their space and their removal: in Storage.
@@ -897,6 +988,11 @@ internal fun StoragePage(back: () -> Unit) {
                         }
                     },
                 )
+            }
+        }
+        immersiveGroup("backup", header = "Zeek & Backup") {
+            row {
+                com.music.spotui.ui.components.BackupAndVoiceSettingsRows()
             }
         }
         if (com.music.spotui.data.offline.OfflineStore.tracks.isNotEmpty()) immersiveGroup("remove") {
@@ -1125,30 +1221,205 @@ private fun rotationLabel(mode: String): Int = when (mode) {
 }
 
 /** The accent colour of one look, for everyone (the same palette the supporter sheet uses). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AccentRow(look: com.music.spotui.data.preferences.Look) {
     val ctx = LocalContext.current
+    val isImmersive = look == com.music.spotui.data.preferences.Look.IMMERSIVE
+    val current = com.music.spotui.data.api.SupportReminder.accentOf(look)
+    val customHex = if (isImmersive) com.music.spotui.data.api.SupportReminder.immersiveCustomHex else null
+    val detectedColors = if (isImmersive) Immersive.detectedCoverColors else emptyList()
+    val liveHex = if (isImmersive) Immersive.trackAccentHex else null
+    var showHexDialog by remember { mutableStateOf(false) }
+
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(stringResource(R.string.supporter_accent), style = Immersive.Body)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 10.dp)) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
             for (a in com.music.spotui.data.api.SupportReminder.Accent.entries) {
-                val selected = com.music.spotui.data.api.SupportReminder.accentOf(look) == a
+                val selected = customHex == null && current == a
                 val name = stringResource(when (a) {
                     com.music.spotui.data.api.SupportReminder.Accent.GREEN -> R.string.color_green
                     com.music.spotui.data.api.SupportReminder.Accent.BLUE -> R.string.color_blue
                     com.music.spotui.data.api.SupportReminder.Accent.PURPLE -> R.string.color_purple
                     com.music.spotui.data.api.SupportReminder.Accent.PINK -> R.string.color_pink
                     com.music.spotui.data.api.SupportReminder.Accent.ORANGE -> R.string.color_orange
+                    com.music.spotui.data.api.SupportReminder.Accent.RED -> R.string.color_red
+                    com.music.spotui.data.api.SupportReminder.Accent.CORAL -> R.string.color_coral
+                    com.music.spotui.data.api.SupportReminder.Accent.AMBER -> R.string.color_amber
+                    com.music.spotui.data.api.SupportReminder.Accent.GOLD -> R.string.color_gold
+                    com.music.spotui.data.api.SupportReminder.Accent.TEAL -> R.string.color_teal
+                    com.music.spotui.data.api.SupportReminder.Accent.CYAN -> R.string.color_cyan
+                    com.music.spotui.data.api.SupportReminder.Accent.INDIGO -> R.string.color_indigo
+                    com.music.spotui.data.api.SupportReminder.Accent.ADAPTIVE -> R.string.color_adaptive
                 })
                 Box(
-                    Modifier.size(38.dp)
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(36.dp)
                         .semantics { contentDescription = name; role = Role.RadioButton }
-                        .clip(CircleShape).background(a.color)
+                        .clip(CircleShape)
+                        .then(
+                            if (a.isAdaptive) Modifier.background(com.music.spotui.ui.theme.adaptiveAccentBrush())
+                            else Modifier.background(a.color),
+                        )
                         .then(if (selected) Modifier.border(3.dp, Immersive.Text, CircleShape) else Modifier)
                         .clickable { com.music.spotui.data.api.SupportReminder.setAccent(ctx, look, a) },
-                )
+                ) {
+                    if (a.isAdaptive) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.28f)),
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
+        if (isImmersive) {
+            val statusColor = when {
+                customHex != null -> com.music.spotui.data.api.SupportReminder.parseHexColor(customHex)
+                current.isAdaptive -> Immersive.trackAccent
+                else -> null
+            }
+            val statusText = when {
+                customHex != null -> stringResource(R.string.color_custom_hex_active, customHex)
+                current.isAdaptive && liveHex != null -> stringResource(R.string.color_adaptive_detected, liveHex)
+                current.isAdaptive -> stringResource(R.string.color_adaptive_desc)
+                else -> null
+            }
+            if (statusText != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp),
+                ) {
+                    if (statusColor != null) {
+                        Box(
+                            Modifier.size(12.dp)
+                                .clip(CircleShape)
+                                .background(statusColor)
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                        )
+                    }
+                    Text(statusText, style = Immersive.Caption)
+                }
+            }
+            Text(
+                stringResource(R.string.color_cover_palette),
+                style = Immersive.Caption,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                for (rawSwatch in detectedColors.map { com.music.spotui.data.api.SupportReminder.clampAccentLightness(it) }.distinctBy { com.music.spotui.data.api.SupportReminder.formatHex(it) }) {
+                    val swatch = rawSwatch
+                    val hex = com.music.spotui.data.api.SupportReminder.formatHex(swatch)
+                    val pinned = customHex.equals(hex, ignoreCase = true)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (pinned) 0.16f else 0.08f))
+                            .border(
+                                width = if (pinned) 1.5.dp else 1.dp,
+                                color = if (pinned) Immersive.Text else Color.White.copy(alpha = 0.14f),
+                                shape = CircleShape,
+                            )
+                            .clickable { com.music.spotui.data.api.SupportReminder.setImmersiveCustomHex(ctx, hex) }
+                            .padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                    ) {
+                        Box(Modifier.size(14.dp).clip(CircleShape).background(swatch))
+                        Text(hex, style = Immersive.Caption, color = Immersive.Text)
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                        .clickable { showHexDialog = true }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                ) {
+                    Text(stringResource(R.string.color_custom_hex_label), style = Immersive.Caption, color = Immersive.Text)
+                }
+            }
+        } else if (current.isAdaptive) {
+            Text(
+                stringResource(R.string.color_adaptive_desc),
+                style = Immersive.Caption,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+
+    if (showHexDialog) {
+        var input by remember { mutableStateOf(customHex ?: liveHex ?: "#2DD4BF") }
+        var error by remember { mutableStateOf(false) }
+        val preview = com.music.spotui.data.api.SupportReminder.parseHexColor(input)
+        ImmersiveAlertDialog(
+            onDismissRequest = { showHexDialog = false },
+            title = { Text(stringResource(R.string.color_custom_hex_title)) },
+            text = {
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            Modifier.size(28.dp)
+                                .clip(CircleShape)
+                                .background(preview ?: Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
+                        )
+                        androidx.compose.material3.OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it; error = false },
+                            placeholder = { Text(stringResource(R.string.color_custom_hex_hint)) },
+                            singleLine = true,
+                            isError = error,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (error) {
+                        Text(
+                            stringResource(R.string.color_custom_hex_invalid),
+                            style = Immersive.Caption,
+                            color = Immersive.Destructive,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (com.music.spotui.data.api.SupportReminder.setImmersiveCustomHex(ctx, input)) {
+                        showHexDialog = false
+                    } else {
+                        error = true
+                    }
+                }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHexDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
 
@@ -1250,6 +1521,22 @@ private fun AppPage(navController: NavController, back: () -> Unit) {
             row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_auto_update_title), checked = com.music.spotui.data.preferences.AutoUpdateCheckPref.on,
                     onChecked = { com.music.spotui.data.preferences.AutoUpdateCheckPref.set(ctx, it) }, detail = stringResource(R.string.settings_auto_update_detail))
+            }
+            row {
+                ImmersiveSwitchRow(
+                    stringResource(R.string.settings_nightly_updates_title),
+                    checked = com.music.spotui.data.preferences.NightlyUpdatesPref.on,
+                    onChecked = { enabled ->
+                        com.music.spotui.data.preferences.NightlyUpdatesPref.set(ctx, enabled)
+                        android.widget.Toast.makeText(
+                            ctx,
+                            ctx.getString(if (enabled) R.string.settings_nightly_updates_enabled else R.string.settings_nightly_updates_disabled),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        scope.launch { check.run() }
+                    },
+                    detail = stringResource(R.string.settings_nightly_updates_detail),
+                )
             }
             row {
                 val known = com.music.spotui.updateRelease.value ?: remember { com.music.spotui.data.api.UpdateChecker.known(ctx) }

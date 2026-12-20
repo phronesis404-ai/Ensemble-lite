@@ -78,6 +78,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -160,12 +161,12 @@ private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
 // Covers.large is 640px: the cover is always decoded at that, whatever size the box has right now.
 private const val COVER_DECODE_PX = 640
-private val ART_TITLE_GAP = 20.dp
+private val ART_TITLE_GAP = 24.dp
 private val ART_BOX_TOP_PAD = 8.dp
 private val DISMISS_STRIP_HEIGHT = 32.dp
 
 /** The player's side margin. Scrollable panels reach back across it. */
-internal val PLAYER_GUTTER = 30.dp
+internal val PLAYER_GUTTER = 28.dp
 
 /**
  * How wide the player's content is ever allowed to get: a sleeve and a volume slider stretched
@@ -176,7 +177,7 @@ internal val PLAYER_MAX_WIDTH = 560.dp
 /** How long the sleeve takes to travel between the full player and the header. */
 private const val PANEL_TRAVEL_MS = com.music.spotui.ui.immersive.motion.ImmersiveMotion.LONG_MS
 
-private val ArtCorner = RoundedCornerShape(8.dp)
+private val ArtCorner = RoundedCornerShape(14.dp)
 private const val HERO_FADE_FRACTION = 0.42f
 private const val MIX_BEAT_GROW = 0.025f
 
@@ -734,6 +735,7 @@ fun ImmersivePlayer(
                 onSource = { showQuality = true },
                 onSourceLong = { showNerd = true },
                 sidePane = sidePane,
+                navController = navController,
             ) else {
                 val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 // The contained style shares the large-window square layout, while full screen
@@ -783,7 +785,11 @@ fun ImmersivePlayer(
                         val inset = PaddingValues(start = left, end = left, top = 12.dp, bottom = 12.dp)
                         when (shown) {
                             Panel.LYRICS -> lyricsContent(inset)
-                            Panel.QUEUE -> ImmersiveQueuePanel(Modifier.fillMaxSize(), inset)
+                            Panel.QUEUE -> ImmersiveQueuePanel(
+                                Modifier.fillMaxSize(),
+                                inset,
+                                includeHorizontalGutter = false,
+                            )
                             else -> Box(Modifier.fillMaxSize())
                         }
                     }
@@ -954,6 +960,7 @@ fun ImmersivePlayer(
                             coverSwipe = coverSwipe,
                             onMore = if (navController != null && state.song != null) ({ showMenu = true }) else null,
                             onCollapseLyrics = if (lyricsFullscreen && lyricsOpen) ({ lyricsFullscreen = false }) else null,
+                            navController = navController,
                         )
                     }
                 }
@@ -1190,7 +1197,15 @@ private fun RowScope.PlayerCredits(
     coverSwipe: CoverSwipeController,
     onMore: (() -> Unit)?,
     onCollapseLyrics: (() -> Unit)? = null,
+    navController: NavController? = null,
 ) {
+    // No DJ during ads, podcasts/episodes, or radio (YouRadio / Live Radio).
+    val youRadioState by com.music.spotui.youradio.YouRadioController.state.collectAsStateWithLifecycle()
+    val liveRadioActive = com.music.spotui.radio.RadioPlayer.current() != null
+    val showDj = !state.adPlaying && !state.isEpisode && !youRadioState.active && !liveRadioActive
+    val djActive by com.music.spotui.zeek.ZeekSetStore.active
+    val customVibes by com.music.spotui.zeek.CustomVibeStore.vibes.collectAsStateWithLifecycle()
+    val activeCustomId by com.music.spotui.zeek.CustomVibeStore.activeCustomId.collectAsStateWithLifecycle()
     val lineH = if (state.adPlaying) 24.sp else 23.sp
     Column(
         Modifier
@@ -1205,6 +1220,30 @@ private fun RowScope.PlayerCredits(
                 alpha = (state.blend?.wordsAlpha() ?: 1f) * coverSwipe.creditsAlpha.value
             },
     ) {
+        if (showDj && djActive) {
+            val vibeLabel = customVibes.firstOrNull { it.id == activeCustomId }
+                ?.displayName?.takeIf { it.isNotBlank() }
+                ?: com.music.spotui.zeek.ZeekSetStore.vibe.value.displayName
+            Text(
+                text = "Zeek DJ · $vibeLabel",
+                style = Immersive.Caption.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold),
+                color = tint.copy(alpha = 0.9f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (navController != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        navController.navigate(com.music.spotui.ui.navigation.Routes.Zeek.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state.explicit && !state.adPlaying) {
                 Box(
@@ -1250,18 +1289,54 @@ private fun RowScope.PlayerCredits(
             )
         }
     }
-    Spacer(Modifier.width(10.dp))
+    val actionCount = when {
+        onCollapseLyrics != null -> 2
+        else -> 1 + (if (showDj) 1 else 0) + (if (onMore != null) 1 else 0)
+    }
+    val actionGap = if (actionCount >= 3) 6.dp else 8.dp
+    Spacer(Modifier.width(if (actionCount >= 3) 8.dp else 10.dp))
     val actionsWidth by animateDpAsState(
-        if (onMore != null || onCollapseLyrics != null) 76.dp else 34.dp,
+        34.dp * actionCount + actionGap * (actionCount - 1).coerceAtLeast(0),
         tween(if (com.music.spotui.ui.look.rememberReduceMotion()) 0 else PANEL_TRAVEL_MS),
         label = "lyricsHeaderActionsWidth",
     )
+    val context = LocalContext.current
+    val djBusy = com.music.spotui.zeek.ZeekSetActions.building.value ||
+        com.music.spotui.zeek.ZeekSetActions.queuing.value
     // Keep the cover and credits in the same layout while the actions dissolve in place.
     Crossfade(targetState = onCollapseLyrics != null, modifier = Modifier.width(actionsWidth), label = "lyricsHeaderActions") { expanded ->
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.End,
+    ) {
     if (expanded) {
         LyricsFullscreenActions(onCollapse = { onCollapseLyrics?.invoke() })
     } else {
+    if (showDj) {
+        CircleGlyph(
+            icon = Icons.Rounded.GraphicEq,
+            contentDescription = stringResource(R.string.zeek_queue_action),
+            onClick = {
+                if (djActive) {
+                    app.ensemble.zeekvoice.ZeekSpeechController.peek()?.stop()
+                    com.music.spotui.zeek.ZeekSetStore.setActive(false)
+                    android.widget.Toast.makeText(context, "Zeek DJ off", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    com.music.spotui.zeek.ZeekSetActions.buildOrReplaceQueue(context)
+                }
+            },
+            onLongClick = {
+                navController?.navigate(com.music.spotui.ui.navigation.Routes.Zeek.route) {
+                    launchSingleTop = true
+                }
+            },
+            active = djActive,
+            busy = djBusy,
+            prominent = true,
+        )
+        Spacer(Modifier.width(actionGap))
+    }
     CircleGlyph(
         icon = if (state.liked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
         contentDescription = stringResource(if (state.liked) R.string.immersive_player_unlike else R.string.immersive_player_like),
@@ -1269,7 +1344,7 @@ private fun RowScope.PlayerCredits(
         active = state.liked,
     )
     if (onMore != null) {
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(actionGap))
         CircleGlyph(
             icon = Icons.Rounded.MoreHoriz,
             contentDescription = stringResource(R.string.immersive_player_more),
@@ -1371,6 +1446,7 @@ private fun LandscapePlayer(
     onSource: () -> Unit,
     onSourceLong: () -> Unit = {},
     sidePane: Boolean = false,
+    navController: NavController? = null,
 ) {
     val expansion = animateFloatAsState(
         if (lyricsFullscreen) 1f else 0f,
@@ -1506,7 +1582,7 @@ private fun LandscapePlayer(
                         onOpenLyrics = onToggleLyrics,
                     )
                     Row(Modifier.fillMaxWidth().height(HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-                        PlayerCredits(state, actions, tint, scrolls = true, collapse = { 0f }, coverSwipe = coverSwipe, onMore = onMore)
+                        PlayerCredits(state, actions, tint, scrolls = true, collapse = { 0f }, coverSwipe = coverSwipe, onMore = onMore, navController = navController)
                     }
                     Spacer(Modifier.height(4.dp))
                     PlayerControlsBlock(

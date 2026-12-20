@@ -12,5 +12,5 @@
     <string name="live_radio_no_results">No stations found</string>
     <string name="live_radio_error">The radio directory could not be reached. Check your connection and try again.</string>
     <string name="live_radio_settings_title">Live Radio</string>
-    <string name="live_radio_settings_detail">Adds a Live Radio folder to Your Library, under Local Files. Searches go to the radio-browser.info directory; each station\'s logo and stream come from that station\'s own server.</string>
+    <string name="live_radio_settings_detail">Adds a Live Radio folder to Your Library, under Offline. Searches go to the radio-browser.info directory; each station\'s logo and stream come from that station\'s own server.</string>
 </resources>

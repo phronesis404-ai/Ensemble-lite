@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -269,17 +270,18 @@ fun MiniPlayer() {
         modifier = Modifier.pressable(0.96f) { com.music.spotui.ui.navigation.PlayerSheet.show() }
             // Where the full player rises from and sinks back to.
             .onGloballyPositioned { com.music.spotui.ui.navigation.PlayerSheet.miniTop = it.boundsInWindow().top }
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp)
+            .clip(RoundedCornerShape(12.dp))
             // Drawn: the colour follows a crossfade frame by frame without recomposing the card.
             .drawBehind { drawRect(blend?.let { androidx.compose.ui.graphics.lerp(outgoingTint, animatedTint, it.progress()) } ?: animatedTint) }
+            .border(0.75.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
-                .padding(start = 8.dp, end = 3.dp)
+                .height(58.dp)
+                .padding(start = 10.dp, end = 4.dp)
         ) {
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pager,
@@ -301,7 +303,7 @@ fun MiniPlayer() {
                     label = "miniSong",
                 ) { m ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp))) {
                         GlideImage(
                             modifier = Modifier.size(40.dp),
                             model = m.cover,

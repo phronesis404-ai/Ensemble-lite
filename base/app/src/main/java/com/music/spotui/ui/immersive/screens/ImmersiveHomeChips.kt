@@ -24,9 +24,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.spotui.ui.immersive.Immersive
 
@@ -42,13 +49,35 @@ private val ChipShape = RoundedCornerShape(12.dp)
 @Composable
 internal fun ImmersiveChipRow(
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = Immersive.Gutter, vertical = 6.dp),
+    fadeEnd: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val scrollState = rememberScrollState()
+    val fadeMod = if (fadeEnd) {
+        Modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                if (scrollState.canScrollForward && size.width > 0f) {
+                    val fade = 24.dp.toPx().coerceAtMost(size.width)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startX = size.width - fade,
+                            endX = size.width,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+    } else Modifier
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(PaddingValues(horizontal = Immersive.Gutter, vertical = 6.dp)),
+            .then(fadeMod)
+            .horizontalScroll(scrollState)
+            .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -61,6 +90,8 @@ internal fun ImmersiveChip(
     label: String,
     selected: Boolean,
     shape: androidx.compose.ui.graphics.Shape = ChipShape,
+    horizontalPadding: Dp = 12.dp,
+    verticalPadding: Dp = 6.dp,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -74,7 +105,7 @@ internal fun ImmersiveChip(
                 if (!selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
     ) {
         Text(
             text = label,
@@ -83,6 +114,7 @@ internal fun ImmersiveChip(
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             ),
             maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -97,21 +129,32 @@ private val JoinedEnd = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, 
  * follows), which slide out of it. A label Spotify sent is shown as it came (in the app's language).
  */
 @Composable
-internal fun ImmersiveHomeFacets(facet: String, labels: Map<String, String>, podcasts: Boolean, select: (String) -> Unit) {
+internal fun ImmersiveHomeFacets(
+    facet: String,
+    labels: Map<String, String>,
+    podcasts: Boolean,
+    select: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = Immersive.Gutter, vertical = 6.dp),
+    compact: Boolean = false,
+    fadeEnd: Boolean = false,
+) {
     val parent = com.music.spotui.data.entity.HomeSubChips.parentOf(facet) ?: facet
     val subs = com.music.spotui.data.entity.HomeSubChips.byParent[parent].orEmpty()
-    ImmersiveChipRow {
+    val hPad = if (compact) 10.dp else 12.dp
+    val vPad = if (compact) 5.dp else 6.dp
+    ImmersiveChipRow(modifier = modifier, contentPadding = contentPadding, fadeEnd = fadeEnd) {
         if (facet.isEmpty()) {
-            ImmersiveChip(labels[""].orEmpty(), selected = true) {}
+            ImmersiveChip(labels[""].orEmpty(), selected = true, horizontalPadding = hPad, verticalPadding = vPad) {}
             for (id in listOfNotNull("music-chip", "podcasts-chip".takeIf { podcasts }, "audiobooks-chip".takeIf { podcasts })) {
-                ImmersiveChip(labels[id].orEmpty(), selected = false) { select(id) }
+                ImmersiveChip(labels[id].orEmpty(), selected = false, horizontalPadding = hPad, verticalPadding = vPad) { select(id) }
             }
             return@ImmersiveChipRow
         }
         // Back to everything.
         Box(
             Modifier.clip(ChipShape).background(Immersive.Raised).clickable(role = Role.Button) { select("") }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = if (compact) 7.dp else 8.dp, vertical = vPad),
         ) {
             androidx.compose.material3.Icon(
                 androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = labels[""],
@@ -119,8 +162,13 @@ internal fun ImmersiveHomeFacets(facet: String, labels: Map<String, String>, pod
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            ImmersiveChip(labels[parent] ?: subs.firstOrNull { it.first == parent }?.second.orEmpty(), selected = true,
-                shape = if (subs.isEmpty()) ChipShape else JoinedStart) { select(parent) }
+            ImmersiveChip(
+                labels[parent] ?: subs.firstOrNull { it.first == parent }?.second.orEmpty(),
+                selected = true,
+                shape = if (subs.isEmpty()) ChipShape else JoinedStart,
+                horizontalPadding = hPad,
+                verticalPadding = vPad,
+            ) { select(parent) }
             subs.forEachIndexed { i, (id, label) ->
                 // Slides out of the picked chip the first time it shows.
                 val shown = androidx.compose.runtime.remember(id) { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
@@ -128,8 +176,13 @@ internal fun ImmersiveHomeFacets(facet: String, labels: Map<String, String>, pod
                     visibleState = shown,
                     enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.Start) + androidx.compose.animation.fadeIn(),
                 ) {
-                    ImmersiveChip(label, selected = facet == id,
-                        shape = if (i == subs.lastIndex) JoinedEnd else RoundedCornerShape(4.dp)) { select(id) }
+                    ImmersiveChip(
+                        label,
+                        selected = facet == id,
+                        shape = if (i == subs.lastIndex) JoinedEnd else RoundedCornerShape(4.dp),
+                        horizontalPadding = hPad,
+                        verticalPadding = vPad,
+                    ) { select(id) }
                 }
             }
         }

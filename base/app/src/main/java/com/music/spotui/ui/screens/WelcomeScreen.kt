@@ -93,8 +93,9 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(bottom = 120.dp),
             ) {
                 Image(
-                    // Load the supplied raster logo directly; launcher wrapper drawables are reserved for adaptive icons.
-                    painter = painterResource(R.drawable.spotifu_logo),
+                    // painterResource cannot inflate the bitmap-wrapper XML used by Android's launcher icon.
+                    // Load its underlying PNG directly so the welcome screen works on a fresh install.
+                    painter = painterResource(R.drawable.ensemble_mark_green),
                     contentDescription = null,
                     modifier = Modifier
                         .size(120.dp)

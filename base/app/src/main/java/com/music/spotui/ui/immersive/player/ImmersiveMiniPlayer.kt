@@ -81,7 +81,7 @@ import kotlin.math.sign
 
 private val GLYPH_SLOT = 40.dp
 private val GLYPH_SIZE = 32.dp
-private val ART_CORNER = 8.dp
+private val ART_CORNER = 10.dp
 private val MINI_HEIGHT = 56.dp
 
 /** How far the capsule is swiped along to change track. */
@@ -116,12 +116,12 @@ fun ImmersiveMiniPlayer(modifier: Modifier = Modifier) {
     val slideOutPx = with(LocalDensity.current) { 120.dp.toPx() }
     val miniPalette = com.music.spotui.ui.look.rememberArtworkColors(cover.takeIf { it.isNotBlank() })
     val primaryGlow by animateColorAsState(
-        targetValue = (miniPalette.colors.firstOrNull() ?: Color.Transparent).copy(alpha = if (cover.isNotBlank()) 0.34f else 0f),
+        targetValue = (miniPalette.colors.firstOrNull() ?: Color.Transparent).copy(alpha = if (cover.isNotBlank()) 0.22f else 0f),
         animationSpec = tween(700),
         label = "miniPrimaryGlow",
     )
     val secondaryGlow by animateColorAsState(
-        targetValue = (miniPalette.colors.getOrNull(1) ?: miniPalette.colors.firstOrNull() ?: Color.Transparent).copy(alpha = if (cover.isNotBlank()) 0.20f else 0f),
+        targetValue = (miniPalette.colors.getOrNull(1) ?: miniPalette.colors.firstOrNull() ?: Color.Transparent).copy(alpha = if (cover.isNotBlank()) 0.12f else 0f),
         animationSpec = tween(700),
         label = "miniSecondaryGlow",
     )

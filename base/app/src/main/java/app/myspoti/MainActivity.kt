@@ -102,6 +102,8 @@ class MainActivity : AppCompatActivity() {
     private var pipSong by mutableStateOf(false)
     private var pipReceiver: android.content.BroadcastReceiver? = null
     private var pipWatch: kotlinx.coroutines.Job? = null
+    /** Debug builds: `am start ... --ez showLook true` opens the look step alone, signed in or not. */
+    private var showLook by mutableStateOf(false)
 
     private val prefs get() = getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
     /** Android TV: the short TV version of the app (see [com.music.spotui.ui.tv.TvApp]). */
@@ -147,6 +149,10 @@ class MainActivity : AppCompatActivity() {
                             setupNeeded, connecting, choosingAccount, tv,
                         )
                         when {
+                            showLook -> com.music.spotui.ui.look.LookStep(onNext = {
+                                com.music.spotui.data.preferences.LookPref.setChosen(this@MainActivity); showLook = false
+                                setupNeeded = com.music.spotui.ui.screens.Setup.needed(this@MainActivity)
+                            })
                             entry == com.music.spotui.ui.screens.Entry.SETUP -> com.music.spotui.ui.screens.SetupScreen(
                                 onDone = { setupNeeded = false },
                             )
@@ -172,6 +178,31 @@ class MainActivity : AppCompatActivity() {
                                 load == LoginLoad.LOADING -> ConnectingScreen()
                                 // On Spotify's page itself: a way to a diagnostic report (the settings are out of reach).
                                 else -> com.music.spotui.ui.components.LoginHelpButton()
+                            }
+                        }
+                        // Existing users, once, right after the update: the new look, live. Never after the
+                        // onboarding, whose look step asked it already (LookPref.offered, read live).
+                        if (com.music.spotui.ui.screens.Onboarding.lookOfferShown(
+                                entry, showLook, showingLogin, inPip, com.music.spotui.data.preferences.LookPref.offered, tv)) {
+                            if (com.music.spotui.data.preferences.LookPref.look == com.music.spotui.data.preferences.Look.IMMERSIVE) {
+                                androidx.compose.runtime.LaunchedEffect(Unit) {
+                                    com.music.spotui.data.preferences.LookPref.setOffered(this@MainActivity)
+                                }
+                            } else {
+                                val close = { look: com.music.spotui.data.preferences.Look ->
+                                    com.music.spotui.data.preferences.LookPref.set(this@MainActivity, look)
+                                    com.music.spotui.data.preferences.LookPref.setOffered(this@MainActivity)
+                                }
+                                val keep = { close(com.music.spotui.data.preferences.Look.CLASSIC) }
+                                androidx.compose.ui.window.Dialog(
+                                    onDismissRequest = keep,
+                                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+                                ) {
+                                    com.music.spotui.ui.look.LookStep(
+                                        onNext = { close(com.music.spotui.data.preferences.Look.IMMERSIVE) },
+                                        offer = com.music.spotui.ui.look.LookOffer(onKeep = keep),
+                                    )
+                                }
                             }
                         }
                         // A pass QR code scanned with the camera: the yes before sending this phone's setup.
@@ -212,6 +243,11 @@ class MainActivity : AppCompatActivity() {
         if (!signedIn && MyspotiRuntime.loginRequired.value && !withoutSpotify()) {
             showingLogin = true
             MyspotiRuntime.host.attach(root, visible = true)
+        }
+        showLook = debuggable && intent.getBooleanExtra("showLook", false)
+        // Debug builds: `am start ... --ez resetLookOffer true` shows the new-look popup again.
+        if (debuggable && intent.getBooleanExtra("resetLookOffer", false)) {
+            com.music.spotui.data.preferences.LookPref.clearOffered(this)
         }
         watchSession()
         watchLoginReturn()
@@ -665,18 +701,26 @@ class MainActivity : AppCompatActivity() {
      */
     private fun handle(intent: Intent?) {
         intent ?: return
+        val shortcutDest = intent.getStringExtra(com.music.spotui.zeek.AppLaunchBridge.EXTRA_DEST)
+        if (!shortcutDest.isNullOrBlank()) {
+            val startDj = intent.getBooleanExtra(com.music.spotui.zeek.AppLaunchBridge.EXTRA_START_DJ, false)
+            com.music.spotui.zeek.AppLaunchBridge.request(shortcutDest, startDj = startDj)
+            intent.removeExtra(com.music.spotui.zeek.AppLaunchBridge.EXTRA_DEST)
+            intent.removeExtra(com.music.spotui.zeek.AppLaunchBridge.EXTRA_START_DJ)
+            return
+        }
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 val link = intent.data?.toString() ?: return
                 // A pass QR code opened by the camera (orpheon://pass?…): its confirmation, never a send on its own.
                 if (com.music.spotui.pass.PassLinks.offer(this, link, signedIn)) return
-                // A collaborative-playlist invitation (…?pt=) or a spotify.link short link: kept / resolved there.
+                // A collaborative-playlist invitation (…?pt=), Blend invite, Branch wrapper, or short link.
                 if (com.music.spotui.data.api.InviteLinks.handle(link)) return
-                val uri = spotifyUri(link) ?: return
-                // A shared list (or artist, podcast, audiobook) opens on its page, as in the official app
+                val uri = SpotifyLinks.toSpotifyUri(link) ?: return
+                // A shared list (or artist, podcast, audiobook, user) opens on its page, as in the official app
                 // (reported: a shared playlist started playing and was never shown). A song or an
                 // episode still plays.
-                if (uri.split(':').getOrNull(1) in setOf("playlist", "album", "artist", "show", "audiobook")) {
+                if (uri.split(':').getOrNull(1) in setOf("playlist", "album", "artist", "show", "audiobook", "user")) {
                     com.music.spotui.data.api.InviteLinks.page.value = uri
                     return
                 }
@@ -691,16 +735,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
-                val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+                val query = SpotifyLinks.buildSearchQuery(
+                    query = intent.getStringExtra(android.app.SearchManager.QUERY),
+                    title = intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE),
+                    artist = intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST),
+                    album = intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ALBUM),
+                )
                 if (query.isNotBlank()) lifecycleScope.launch { AutoBrowser.playFromSearch(query) }
             }
         }
-    }
-
-    /** `https://open.spotify.com/intl-fr/album/{id}?si=…` -> `spotify:album:{id}`. */
-    private fun spotifyUri(link: String): String? {
-        val m = Regex("(?:open|www|play)\\.spotify\\.com/(?:intl-[a-z-]+/)?(track|album|playlist|artist|show|episode|audiobook)/([A-Za-z0-9]{22})").find(link) ?: return null
-        return "spotify:${m.groupValues[1]}:${m.groupValues[2]}"
     }
 }
 

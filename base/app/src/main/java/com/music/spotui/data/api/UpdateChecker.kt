@@ -5,12 +5,14 @@ import app.myspoti.engine.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Checks Forgejo releases on the direct update host.
+ * Checks GitHub Releases for this repository (`BuildConfig.UPDATE_BASE_URL`).
  * Automatic checks at most once an hour (launch/resume) and every 6 h while open. The release's
  * APK is downloaded and installed in the app ([AppUpdater]).
  */
@@ -92,38 +94,73 @@ object UpdateChecker {
     }
 
     private fun fetch(repo: String, force: Boolean): Fetch = try {
-        // GitHub's "latest" endpoint skips prereleases, so read the list and select the newest
-        // release for this app's channel and exact APK asset name.
+        // Stable builds follow "latest", which never includes pre-releases. A beta build
+        // reads the list: the newest beta, compared with [isNewer].
+        // Both channels read the list: the repository also carries Myspoti's releases (2.x, whose
+        // "latest" is one of them), never this app's.
         val bust = if (force) "&_=${System.currentTimeMillis()}" else ""
-        val url = "$repo?per_page=20$bust"
+        val url = "$repo/releases?per_page=20$bust"
         val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Spotifu-Nightly")
             .apply { if (force) { header("Cache-Control", "no-cache, no-store, max-age=0"); header("Pragma", "no-cache") } }.build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return@use Fetch.Err(r.code == 429 || (r.code == 403 && r.header("x-ratelimit-remaining") == "0"))
             val text = r.body.string()
             val list = org.json.JSONArray(text).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-            // Stable and nightly builds are separated by GitHub's prerelease flag and their asset prefix.
+            // Betas/nightlies and stable releases are matched by channel so Android only gets
+            // compatible APKs from this repository.
             Fetch.Ok(newest(list))
         }
     } catch (e: Exception) { Fetch.Err(false) }
 
+    /** Clears the stored update answer when switching between stable and nightly channels. */
+    fun clearCache(context: Context) {
+        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
+            .remove("checked_at").remove("tried_at").remove("version")
+            .remove("url").remove("notes").remove("apk").remove("dismissed")
+            .apply()
+    }
+
+    /** True when pre-release nightly builds should be considered by the updater. */
+    private fun includeNightlies(): Boolean =
+        runCatching { com.music.spotui.data.preferences.NightlyUpdatesPref.on }.getOrDefault(isBeta)
+
     /**
-     * The newest release of this app and channel in [releases] (GitHub's list), with the matching APK for this phone. The
-     * repository also holds Myspoti's releases (2.x, numbered above this app's 1.x, with Myspoti APKs
-     * this app cannot install): read as this app's, they were offered as updates opening their page.
+     * The newest release of this app and channel in [releases] (GitHub's list): when [beta] is
+     * false, only stable releases are considered; when [beta] is true, both pre-releases and
+     * stable releases are considered (so a newer stable release like 1.2.0 always supersedes
+     * 1.2.0-nightly.X). Only releases carrying this app's APK for this phone qualify.
      */
-    internal fun newest(releases: List<JSONObject>, beta: Boolean = isBeta, abis: List<String> = deviceAbis, name: String = BuildConfig.APK_NAME): Release? =
-        releases.filter { !it.optBoolean("draft") && it.optBoolean("prerelease") == beta && isVersionTag(it.optString("tag_name")) }
+    internal fun newest(
+        releases: List<JSONObject>,
+        beta: Boolean = includeNightlies(),
+        abis: List<String> = deviceAbis,
+        name: String = BuildConfig.APK_NAME,
+        directBase: String? = null,
+    ): Release? =
+        releases.filter { r ->
+            !r.optBoolean("draft") &&
+                (beta || !r.optBoolean("prerelease")) &&
+                isVersionTag(r.optString("tag_name"))
+        }
             .map { release ->
                 val tag = release.getString("tag_name")
-                val asset = apkAsset(release, beta, abis, name)
-                Release(tag.removePrefix("v"), release.optString("html_url"), cleanNotes(release.optString("body")), asset)
+                val relPrerelease = release.optBoolean("prerelease")
+                val asset = apkAsset(release, relPrerelease, abis, name)
+                Release(tag.removePrefix("v"), release.optString("html_url"), cleanNotes(release.optString("body")),
+                    if (directBase == null) asset else directAsset(asset, tag, directBase))
             }
             .filter { it.apkUrl.isNotEmpty() }
             .reduceOrNull { best, next -> if (isNewer(next.version, best.version)) next else best }
 
-
+    internal fun directAsset(asset: String, tag: String, directBase: String, projectUrl: String = BuildConfig.PROJECT_URL): String {
+        val url = asset.toHttpUrlOrNull() ?: return ""
+        val project = projectUrl.toHttpUrl()
+        val path = url.pathSegments
+        val expected = project.pathSegments + listOf("releases", "download", tag)
+        if (url.scheme != project.scheme || url.host != project.host || url.port != project.port ||
+            path.dropLast(1) != expected || !Regex("[A-Za-z0-9._-]+\\.apk").matches(path.last())) return ""
+        return directBase.toHttpUrl().newBuilder().encodedPath(url.encodedPath).build().toString()
+    }
 
     /** The newer release last seen, dismissed or not (no request): what Settings > About shows. */
     fun known(context: Context): Release? =
@@ -146,8 +183,8 @@ object UpdateChecker {
 
     /**
      * The release's APK download link for this app's channel and this phone. A release carries
-     * `<name>-<version>-ARMv8.apk`, `-ARMv7.apk`, `-universal.apk` and `-TV.apk` (nightlies:
-     * `<name>-Nightly-<version>-...`), [name] following the app id (see APK_NAME in
+     * `<name>-<version>-ARMv8.apk`, `-ARMv7.apk`, `-universal.apk` and `-TV.apk` (betas:
+     * `<name>-Beta-<version>-...`), [name] following the app id (see APK_NAME in
      * app/build.gradle.kts), and the first of [abis] (the phone's, most preferred first) that has
      * one wins, so a 64-bit phone that also runs armeabi-v7a takes ARMv8. Only this app's and this
      * channel's APK: another one (the other channel, or Myspoti's own `Myspoti-...` builds) is a
@@ -157,12 +194,12 @@ object UpdateChecker {
     internal fun apkAsset(release: JSONObject, beta: Boolean = isBeta, abis: List<String> = deviceAbis, name: String = BuildConfig.APK_NAME): String {
         val assets = release.optJSONArray("assets") ?: return ""
         val version = release.optString("tag_name").removePrefix("v")
-        val channelName = when {
-            !beta -> name
-            version.contains("-nightly") -> "$name-Nightly"
-            else -> "$name-Beta"
+        val channelPrefix = when {
+            beta && version.contains("-nightly") -> "$name-Nightly"
+            beta -> "$name-Beta"
+            else -> name
         }
-        val named = "$channelName-$version"
+        val named = "$channelPrefix-$version"
         val byName = (0 until assets.length()).map { assets.getJSONObject(it) }.associateBy { it.optString("name") }
         return abis.filter { it in RELEASE_ABIS }.map { "$named-${RELEASE_ABIS.getValue(it)}.apk" }
             .firstNotNullOfOrNull { byName[it] }?.optString("browser_download_url").orEmpty()
@@ -190,7 +227,7 @@ object UpdateChecker {
         }
         .trim()
 
-    /** This build is a beta ("2.0.0-beta.1"). */
+    /** This build is a pre-release ("2.0.0-beta.1" or "1.0.15-nightly.1"). */
     val isBeta get() = BuildConfig.VERSION_NAME.contains("-beta") || BuildConfig.VERSION_NAME.contains("-nightly")
 
     /**

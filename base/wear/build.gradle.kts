@@ -23,7 +23,7 @@ android {
 
     val version = (findProperty("appVersionName") as String?) ?: "1.0.14"
     defaultConfig {
-        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemblelite.dev"
+        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemble.dev"
         minSdk = 30
         targetSdk = 36
         versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 100014

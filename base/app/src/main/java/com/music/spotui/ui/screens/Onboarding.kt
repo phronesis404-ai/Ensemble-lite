@@ -67,4 +67,10 @@ object Onboarding {
         else -> AfterChoice.APP
     }
 
+    /**
+     * The "new look" popup, for an existing user who never saw it: never over the onboarding, nor
+     * after it (its look step covers it, [com.music.spotui.data.preferences.LookPref.setChosen]).
+     */
+    fun lookOfferShown(entry: Entry, showLook: Boolean, showingLogin: Boolean, inPip: Boolean, offered: Boolean, tv: Boolean): Boolean =
+        entry == Entry.APP && !showLook && !showingLogin && !inPip && !offered && !tv
 }

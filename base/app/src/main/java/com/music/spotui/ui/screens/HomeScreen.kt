@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +165,10 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
     // Liked Songs leads the shortcuts when Spotify's grid does not carry it.
     val likedName = stringResource(R.string.collection_liked_songs_title)
     val zeekName = stringResource(R.string.zeek_title)
-    val shortcuts = remember(gridSection, sections, facet, likedName, zeekName) { homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, zeekName) }
+    val youRadioName = stringResource(R.string.youradio_title)
+    val shortcuts = remember(gridSection, sections, facet, likedName, zeekName, youRadioName) {
+        homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, zeekName, youRadioName)
+    }
     // The shortcuts at the top load in the background, ready before a tap.
     androidx.compose.runtime.LaunchedEffect(shortcuts) { prefetchHomeShortcuts(shortcuts) }
 
@@ -248,7 +252,8 @@ private fun HomeHeaderRow(navController: NavController, facet: String, onFacet: 
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFE8622C)),
+                .background(Color(0xFFE8622C))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
         ) {
             if (avatarUrl != null) {
                 GlideImage(
@@ -272,9 +277,9 @@ private fun HomeHeaderRow(navController: NavController, facet: String, onFacet: 
         // header (the sheets already carry one).
         Box(
             modifier = Modifier
-                .padding(vertical = 10.dp)
-                .size(width = 1.dp, height = 22.dp)
-                .background(tone(0xFF3E3E3E)),
+                .padding(vertical = 12.dp)
+                .size(width = 1.dp, height = 20.dp)
+                .background(Color.White.copy(alpha = 0.10f)),
         )
         // Scrolls sideways if the pills don't fit, like Spotify's.
         Row(
@@ -341,11 +346,14 @@ private fun HomePill(label: String, selected: Boolean = false, shape: androidx.c
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
+            .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF1E1E24))
+            .then(
+                if (selected) Modifier else Modifier.border(0.75.dp, Color.White.copy(alpha = 0.08f), shape)
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 15.dp, vertical = 7.dp),
     ) {
-        Text(text = label, color = if (selected) Color.Black else AppText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text = label, color = if (selected) Color.Black else AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -354,6 +362,7 @@ private fun HomePill(label: String, selected: Boolean = false, shape: androidx.c
 private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>) {
     // Large windows: more tiles per row (two on phones).
     val cols = com.music.spotui.ui.components.windowSize().columns(2, 280.dp)
+    val radioState by com.music.spotui.youradio.YouRadioController.state.collectAsState()
     Column(modifier = Modifier.padding(8.dp, 4.dp)) {
         items.chunked(cols).forEach { rowItems ->
             Row(
@@ -363,20 +372,30 @@ private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>
                     .padding(8.dp, 4.dp),
             ) {
                 rowItems.forEach { item ->
+                    val baseBg = Color(GridBackground.toArgb())
+                    val tileBg = if (item is HomeItem.Zeek) {
+                        androidx.compose.ui.graphics.lerp(baseBg, Color(0xFF7C4DFF), 0.14f)
+                    } else baseBg
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }) { onHomeItemClick(navController, item) }
                             .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(GridBackground.toArgb()))
-                            ,
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tileBg)
+                            .border(
+                                0.75.dp,
+                                if (item is HomeItem.Zeek) Color(0xFF9B6BFF).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.05f),
+                                RoundedCornerShape(8.dp),
+                            ),
                     ) {
                         if (item is HomeItem.Zeek) {
-                            com.music.spotui.ui.components.ZeekShortcutArt(Modifier.size(48.dp))
+                            com.music.spotui.ui.components.ZeekShortcutArt(Modifier.size(56.dp))
+                        } else if (item is HomeItem.YouRadio) {
+                            com.music.spotui.ui.components.YouRadioShortcutArt(Modifier.size(56.dp))
                         } else {
                             GlideImage(
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(56.dp),
                                 contentScale = ContentScale.Crop,
                                 model = item.imageUrl,
                                 loading = placeholder(R.drawable.placeholder),
@@ -384,17 +403,61 @@ private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>
                                 contentDescription = "",
                             )
                         }
-                        Text(
-                            text = item.name,
-                            color = AppText,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            // Two balanced lines ("Daily / Mix 2") rather than a lone "2" under the rest.
-                            style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
-                            modifier = Modifier.padding(8.dp, 4.dp),
-                        )
+                        if (item is HomeItem.Zeek) {
+                            Column(modifier = Modifier.padding(8.dp, 4.dp)) {
+                                Text(
+                                    text = item.name,
+                                    color = AppText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                if (com.music.spotui.zeek.ZeekTimeAware.enabled.value) {
+                                    Text(
+                                        text = com.music.spotui.zeek.ZeekTimeAware.shortLabel(),
+                                        color = AppMuted,
+                                        fontSize = 10.sp,
+                                        lineHeight = 11.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        } else if (item is HomeItem.YouRadio) {
+                            Column(modifier = Modifier.padding(8.dp, 4.dp)) {
+                                Text(
+                                    text = item.name,
+                                    color = AppText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (radioState.active) radioState.activeStationType.displayName else stringResource(R.string.youradio_subtitle),
+                                    color = if (radioState.active) Color(radioState.activeStationType.accentHex) else AppMuted,
+                                    fontSize = 10.sp,
+                                    lineHeight = 11.sp,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = item.name,
+                                color = AppText,
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                // Two balanced lines ("Daily / Mix 2") rather than a lone "2" under the rest.
+                                style = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                                modifier = Modifier.padding(8.dp, 4.dp),
+                            )
+                        }
                     }
                 }
                 repeat(cols - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
@@ -442,6 +505,7 @@ private fun HomeFeedCard(item: HomeItem, onClick: () -> Unit) {
         is HomeItem.Artist -> stringResource(R.string.artist_subtitle)
         is HomeItem.Show -> item.subtitle
         is HomeItem.Zeek -> stringResource(R.string.zeek_subtitle)
+        is HomeItem.YouRadio -> stringResource(R.string.youradio_subtitle)
     }
     Column(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,

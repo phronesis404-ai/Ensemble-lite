@@ -49,7 +49,7 @@ object InviteLinks {
     private val PLAYLIST = Regex("""(?:open|www|play)\.spotify\.com/(?:intl-[a-z-]+/)?playlist/([A-Za-z0-9]{22})([^\s"'<>]*)""")
     private val TOKEN = Regex("""[?&]pt=([A-Za-z0-9_-]+)""")
     private val BLEND = Regex("""spotify\.com/(?:intl-[a-z-]+/)?blend/(?:taste-match|invitation)/([A-Za-z0-9]+)""")
-    private val SHORT = Regex("""https?://(?:spotify\.link|spoti\.fi)/[^\s"'<>]+""")
+    private val SHORT = Regex("""https?://(?:spotify\.link|spotify\.app\.link|spoti\.fi)/[^\s"'<>]+""")
 
     /** The invitation inside [link] (a playlist link carrying `pt`), or null. */
     fun parse(link: String): Invite? {
@@ -66,6 +66,12 @@ object InviteLinks {
     fun handle(link: String): Boolean {
         parse(link)?.let { pending.value = it; return true }
         BLEND.find(link)?.let { blend.value = BlendLink(it.groupValues[1]); return true }
+        app.myspoti.SpotifyLinks.extractEmbeddedLink(link)?.let { embedded ->
+            parse(embedded)?.let { pending.value = it; return true }
+            BLEND.find(embedded)?.let { blend.value = BlendLink(it.groupValues[1]); return true }
+            // Let MainActivity parse and route the unwrapped target link directly without a network hop.
+            if (app.myspoti.SpotifyLinks.toSpotifyUri(embedded) != null) return false
+        }
         val short = SHORT.find(link)?.value ?: return false
         scope.launch {
             val target = resolve(short) ?: return@launch
@@ -73,13 +79,11 @@ object InviteLinks {
             if (invite != null) { pending.value = invite; return@launch }
             BLEND.find(target)?.let { blend.value = BlendLink(it.groupValues[1]); return@launch }
             // Not an invitation: the item the short link leads to is played, as a direct link is.
-            val m = Regex("""spotify\.com/(?:intl-[a-z-]+/)?(track|album|playlist|artist|show|episode|audiobook)/([A-Za-z0-9]{22})""").find(target) ?: return@launch
-
-            val kind = m.groupValues[1]
-            val uri = "spotify:$kind:${m.groupValues[2]}"
-            // A book opens on its chapters ("play" has no book context here), a song or episode plays.
-            if (kind == "audiobook") {
-                page.value = uri;
+            val uri = app.myspoti.SpotifyLinks.toSpotifyUri(target) ?: return@launch
+            val kind = uri.split(':').getOrNull(1) ?: return@launch
+            // A book opens on its chapters and a user opens on their profile; songs/episodes play directly.
+            if (kind == "audiobook" || kind == "user") {
+                page.value = uri
                 return@launch
             }
             runCatching {

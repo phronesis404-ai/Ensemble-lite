@@ -457,7 +457,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.localItems(items: List<LocalI
         val track = item.toTrack()
         SwipeToRemove(item.key, onRemove = { onRemove(item) }) {
             LocalItemRow(item, LocalPlayer.active.value && np.uri == "local:${track.id}") {
-                LocalPlayer.play(items.map { it.toTrack() }, index, context = context)
+                SongPlayer.stopAutoModes()
+                LocalPlayer.play(items.map { it.toTrack() }, index, context = context, continues = true)
             }
         }
     }
@@ -499,7 +500,8 @@ fun LocalPlaylistScreen(navController: NavController, id: String) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(52.dp).pressable(0.92f) {
-                            LocalPlayer.play(playlist.items.map { it.toTrack() }, 0, context = playlist.name)
+                            SongPlayer.stopAutoModes()
+                            LocalPlayer.play(playlist.items.map { it.toTrack() }, 0, context = playlist.name, continues = true)
                         }.clip(CircleShape).background(Green),
                     ) {
                         Icon(painterResource(R.drawable.play_svgrepo_com), stringResource(R.string.content_description_play_button), tint = Color.Black, modifier = Modifier.size(24.dp))

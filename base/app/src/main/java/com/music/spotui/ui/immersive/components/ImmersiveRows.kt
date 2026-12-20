@@ -178,6 +178,7 @@ fun ImmersiveListRow(
     modifier: Modifier = Modifier,
     playing: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = onMore,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (playing) Immersive.Accent else Immersive.Text,
@@ -187,7 +188,7 @@ fun ImmersiveListRow(
         title = title,
         subtitle = subtitle.orEmpty(),
         onClick = onClick,
-        onLongClick = onMore,
+        onLongClick = onLongClick,
         modifier = modifier,
         titleColor = titleColor,
         explicit = false,

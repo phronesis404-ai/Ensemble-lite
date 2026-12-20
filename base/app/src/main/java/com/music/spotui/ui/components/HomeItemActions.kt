@@ -54,5 +54,6 @@ internal fun onHomeItemClick(navController: NavController, item: HomeItem) {
             else if (item.id.isNotBlank()) navController.navigate(playlistRoute(item.id, item.name))
             else navController.navigate(albumRoute(item.name))
         is HomeItem.Zeek -> navController.navigate(Routes.Zeek.route)
+        is HomeItem.YouRadio -> navController.navigate(Routes.YouRadio.route)
     }
 }

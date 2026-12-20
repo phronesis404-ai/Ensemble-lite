@@ -1,0 +1,39 @@
+{
+  "id": "io.github.prakha194.melzo.stream",
+  "name": "Quartz",
+  "version": "1.0.9",
+  "versionCode": 10,
+  "author": "Prashant",
+  "description": "Streams and downloads audio from YouTube Music (16bit fallback).",
+  "homepage": "https://github.com/prakha194/Melzo-Extension",
+  "category": "tools",
+  "tags": [
+    "quartz",
+    "youtube-music",
+    "streaming",
+    "downloads",
+    "aac",
+    "16bit"
+  ],
+  "changelog": "Stripped parenthetical artist credits from track titles during matching and search.",
+  "actions": [
+    {
+      "name": "audio.source",
+      "why": "Plays matching track audio (16bit when browser source is unspecified)"
+    },
+    {
+      "name": "download.source",
+      "why": "Finds matching track for download"
+    },
+    {
+      "name": "network",
+      "hosts": [
+        "music.youtube.com",
+        "youtubei.googleapis.com",
+        "*.googlevideo.com"
+      ],
+      "why": "Searches YouTube Music and verifies audio streams"
+    }
+  ],
+  "translations": {}
+}

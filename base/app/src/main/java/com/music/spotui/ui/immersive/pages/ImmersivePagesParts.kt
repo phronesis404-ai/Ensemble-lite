@@ -91,6 +91,7 @@ internal fun ImmersiveSegmentedControl(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    trackColor: Color = Immersive.Raised,
 ) {
     val haptics = LocalHapticFeedback.current
     val reduceMotion = rememberReduceMotion()
@@ -98,7 +99,7 @@ internal fun ImmersiveSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Immersive.Raised)
+            .background(trackColor)
             // Enough of a margin for the track to read as a track: at 2 dp the selected pill sat
             // flush against the container's own edge and the two shapes merged into one.
             .padding(4.dp),
