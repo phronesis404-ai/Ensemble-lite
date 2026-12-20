@@ -98,7 +98,7 @@ fun MyNavHost(
             com.music.spotui.el.ElRadioScreen(navController = navHostController)
         }
         page(Routes.Zeek.route) {
-            com.music.spotui.zeek.ZeekScreen(navHostController)
+            com.music.spotui.el.ElRadioScreen(navController = navHostController)
         }
 
         page(Routes.Queue.route){
