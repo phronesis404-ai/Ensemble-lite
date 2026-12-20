@@ -96,8 +96,8 @@ fun ElRadioScreen(
 ) {
     val song = Graph.currentSongState
     val title = song.title.value.ifBlank { "Nothing playing" }
-    val artist = song.artist.value.ifBlank { "Tap Your DJ to start" }
-    val coverUrl = song.imageUrl.value
+    val artist = song.singer.value.ifBlank { "Tap Your DJ to start" }
+    val coverUrl = song.coverUri.value
 
     var session by remember { mutableStateOf(ElSessionState()) }
     var isLiked by remember { mutableStateOf(false) }
@@ -331,13 +331,13 @@ fun ElRadioScreen(
                             modifier = Modifier.size(30.dp),
                         )
                     }
-                    val isPlaying = Graph.playerState.isPlaying.value
+                    val isPlaying = song.playingState.value
                     Surface(
                         shape = CircleShape,
                         color = accentColor.copy(alpha = 0.92f),
                         modifier = Modifier
                             .size(56.dp)
-                            .clickable { runCatching { Graph.player.togglePlayPause() } },
+                            .clickable { song.playingState.value = !isPlaying },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
