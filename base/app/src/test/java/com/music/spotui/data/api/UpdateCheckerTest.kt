@@ -63,8 +63,8 @@ class UpdateCheckerTest {
         assertEquals("https://x/b8.apk", UpdateChecker.apkAsset(b, beta = true, abis = arm64, name = "Orpheon"))
         assertEquals("", UpdateChecker.apkAsset(b, beta = false, abis = arm64, name = "Orpheon"))
         val nightly = org.json.JSONObject("""{"tag_name":"v1.2.4-nightly.8","assets":[
-            {"name":"Spotifу-Nightly-1.2.4-nightly.8-ARMv8.apk","browser_download_url":"https://x/nightly.apk"}]}""")
-        assertEquals("https://x/nightly.apk", UpdateChecker.apkAsset(nightly, beta = true, abis = arm64, name = "Spotifу"))
+            {"name":"Ensemble-C0-Nightly-1.2.4-nightly.8-ARMv8.apk","browser_download_url":"https://x/nightly.apk"}]}""")
+        assertEquals("https://x/nightly.apk", UpdateChecker.apkAsset(nightly, beta = true, abis = arm64, name = "Ensemble-C0"))
     }
     @Test fun anotherAppsApkIsNeverTaken() {
         // Myspoti's own releases (another package, Android cannot install it over this app), new
@@ -104,9 +104,9 @@ class UpdateCheckerTest {
         val stable = list + rel("v1.0.0", false, "Orpheon-1.0.0-ARMv8.apk")
         assertEquals("1.0.0", UpdateChecker.newest(stable, beta = false, abis = arm64, name = "Orpheon")?.version)
         val nightlies = listOf(
-            rel("v1.2.4-nightly.7", true, "Spotifу-Nightly-1.2.4-nightly.7-ARMv8.apk"),
-            rel("v1.2.4-nightly.8", true, "Spotifу-Nightly-1.2.4-nightly.8-ARMv8.apk"),
+            rel("v1.2.4-nightly.7", true, "Ensemble-C0-Nightly-1.2.4-nightly.7-ARMv8.apk"),
+            rel("v1.2.4-nightly.8", true, "Ensemble-C0-Nightly-1.2.4-nightly.8-ARMv8.apk"),
         )
-        assertEquals("1.2.4-nightly.8", UpdateChecker.newest(nightlies, beta = true, abis = arm64, name = "Spotifу")?.version)
+        assertEquals("1.2.4-nightly.8", UpdateChecker.newest(nightlies, beta = true, abis = arm64, name = "Ensemble-C0")?.version)
     }
 }

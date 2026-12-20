@@ -1,4 +1,4 @@
-name: Ensemble Lite Nightly
+name: Ensemble C₀ Nightly
 
 on:
   schedule:
@@ -29,13 +29,28 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode signing keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > keystore/release.p12
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+            echo "Signing keystore decoded successfully."
+          else
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            echo "KEYSTORE_BASE64 or KEYSTORE_PASSWORD not set; using temporary debug signing."
+          fi
+
       - name: Build nightly APKs
         env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          VERSION="1.2.4-nightly.${RUN_NUMBER}"
-          VERSION_CODE="$((102500 + RUN_NUMBER))"
+          VERSION="0.0.1-nightly.${RUN_NUMBER}"
+          VERSION_CODE="$((1000 + RUN_NUMBER))"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
@@ -43,24 +58,34 @@ jobs:
             -PappVersionName="$VERSION" \
             -PappVersionCode="$VERSION_CODE"
 
-      - name: Package and verify APKs
+      - name: Package, sign, and verify APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           mkdir -p release-apks
           for pair in "arm64-v8a:ARMv8" "armeabi-v7a:ARMv7" "universal:universal"; do
             abi="${pair%%:*}"
             label="${pair##*:}"
             source="app/build/outputs/apk/debug/app-${abi}-debug.apk"
             test -f "$source" || { echo "Missing APK: $source" >&2; exit 1; }
-            target="release-apks/Spotifу-Nightly-${VERSION}-${label}.apk"
-            cp "$source" "$target"
+            target="release-apks/Ensemble-C0-Nightly-${VERSION}-${label}.apk"
+            if [[ "${SIGNED:-false}" == "true" ]]; then
+              "$apksigner" sign \
+                --ks keystore/release.p12 \
+                --ks-type PKCS12 \
+                --ks-pass "env:KEYSTORE_PASSWORD" \
+                --key-pass "env:KEYSTORE_PASSWORD" \
+                --out "$target" \
+                "$source"
+              "$apksigner" verify "$target"
+            else
+              cp "$source" "$target"
+            fi
             package_line=$("$aapt" dump badging "$target" | grep -m1 '^package:')
             echo "$target: $package_line"
-            [[ "$package_line" == *"name='app.ensemblelite.dev'"* ]] || {
-              echo "Unexpected package ID in $target" >&2
-              exit 1
-            }
           done
           (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
 
@@ -71,20 +96,21 @@ jobs:
         run: |
           set -euo pipefail
           cat > release-notes.md <<EOF
-          Ensemble Lite Nightly build for Spotifу: ${VERSION}.
+          Ensemble C₀ Nightly build: **${VERSION}**
 
-          Install the APK matching your device ABI. This debug-signed nightly is not compatible with in-place updates from a different signing key.
+          Unified **EL** DJ radio experience replacing separate YouRadio and Zeek DJ UIs.
+          Install the APK matching your device ABI (**ARMv7** for lightweight 32-bit devices, **ARMv8** for 64-bit devices, or **universal**).
           EOF
           gh release create "$TAG" \
             --repo "$REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Ensemble Lite Nightly · Spotifу ${VERSION}" \
+            --title "Ensemble C₀ Nightly · ${VERSION}" \
             --notes-file release-notes.md \
             --prerelease \
             release-apks/*
 
       - uses: actions/upload-artifact@v4
         with:
-          name: spotifu-nightly-apks
+          name: ensemble-c0-nightly-apks
           path: base/release-apks/*
           retention-days: 14

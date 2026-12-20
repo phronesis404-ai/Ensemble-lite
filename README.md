@@ -1,10 +1,10 @@
-# Spotifу · Ensemble Lite Nightly
+# Ensemble C₀ (Ensemble Carbon Zero) · Nightly
 
 Android music-player source imported from the Google Drive source export and set up as the Ensemble Lite Nightly edition.
 
 ## Changes in this branch
 
-- The app label and in-app brand are **Spotifу** (the final `у` matches the requested spelling), and the supplied image is used for the launcher variants, splash screen, welcome screen, and in-app app mark.
+- The app label and in-app brand are **Ensemble C₀** (Ensemble Carbon Zero), and the supplied image is used for the launcher variants, splash screen, welcome screen, and in-app app mark.
 - Immersive is no longer a selectable presentation: onboarding and Settings no longer offer it, old saved preferences are forced to Classic, and navigation always uses the standard layout.
 - Nightly APK versioning, release asset names, update lookup, and a scheduled/manual GitHub prerelease workflow use `1.2.4-nightly.<run>`.
 

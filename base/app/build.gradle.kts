@@ -25,7 +25,7 @@ val ABI_NAMES = mapOf("arm64-v8a" to "ARMv8", "armeabi-v7a" to "ARMv7")
 /**
  * Prefix for published APK assets. The update checker matches this exact prefix and channel suffix.
  */
-val APK_NAME = "Spotifу"
+val APK_NAME = "Ensemble-C0"
 val projectUrl = "https://github.com/phronesis404-ai/Ensemble-lite"
 
 android {
@@ -44,7 +44,7 @@ android {
     val beta = findProperty("appVersionName") == null || version.contains("-beta") || version.contains("-nightly")
     defaultConfig {
         applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemblelite.dev"
-        manifestPlaceholders["appLabel"] = if (automixLab) "Spotifу Mix Lab" else "Spotifу"
+        manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble C₀ Mix Lab" else "Ensemble C₀"
         // The adb command line (com.music.spotui.cli): betas and debug builds only.
         manifestPlaceholders["cliEnabled"] = beta.toString()
         minSdk = 29
@@ -111,7 +111,7 @@ android {
     buildTypes {
         debug {
             // Installs next to the release apps (own data, own sign-in).
-            manifestPlaceholders["appLabel"] = if (automixLab) "Spotifу Mix Lab" else "Spotifу"
+            manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble C₀ Mix Lab" else "Ensemble C₀"
             manifestPlaceholders["cliEnabled"] = "true"
         }
         release {
@@ -121,7 +121,7 @@ android {
             // -PoverDev: the optimised build under the dev app's id, to measure the speed of a
             // beta on the test phone without replacing the signed beta installed there.
             if (findProperty("overDev") != null && !automixLab) {
-                manifestPlaceholders["appLabel"] = "Spotifу"
+                manifestPlaceholders["appLabel"] = "Ensemble C₀"
             }
             // The Mix Lab stays drivable from the CLI in its optimised build, as in its debug one.
             if (automixLab) manifestPlaceholders["cliEnabled"] = "true"
@@ -253,8 +253,8 @@ dependencies {
 }
 /**
  * `./gradlew :app:collectApks` after assembleRelease: the APKs under clear names in
- * build/release-apks/: Spotifу-<version>-ARMv8.apk, -ARMv7.apk, -universal.apk and -TV.apk.
- * Nightlies use Spotifу-Nightly-<version>-...; beta builds use Spotifу-Beta-... .
+ * build/release-apks/: Ensemble-C0-<version>-ARMv8.apk, -ARMv7.apk, -universal.apk and -TV.apk.
+ * Nightlies use Ensemble-C0-Nightly-<version>-...; beta builds use Spotifу-Beta-... .
  */
 tasks.register("collectApks") {
     mustRunAfter("assembleRelease")
