@@ -54,7 +54,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "TAG=v${VERSION}" >> "$GITHUB_ENV"
-          ./gradlew :app:assembleDebug \
+          ./gradlew :app:assembleRelease \
             -PappVersionName="$VERSION" \
             -PappVersionCode="$VERSION_CODE"
 
@@ -69,7 +69,10 @@ jobs:
           for pair in "arm64-v8a:ARMv8" "armeabi-v7a:ARMv7" "universal:universal"; do
             abi="${pair%%:*}"
             label="${pair##*:}"
-            source="app/build/outputs/apk/debug/app-${abi}-debug.apk"
+            source="app/build/outputs/apk/release/app-${abi}-release.apk"
+            if [[ ! -f "$source" ]]; then
+              source="app/build/outputs/apk/release/app-${abi}-release-unsigned.apk"
+            fi
             test -f "$source" || { echo "Missing APK: $source" >&2; exit 1; }
             target="release-apks/Ensemble-C0-Nightly-${VERSION}-${label}.apk"
             if [[ "${SIGNED:-false}" == "true" ]]; then
