@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a crash, playback issue, or Zeek DJ bug in Ensemble
+labels: ["bug"]
+body:
+  - type: input
+    id: app_version
+    attributes:
+      label: Ensemble version
+      placeholder: e.g. v1.2.0
+    validations:
+      required: true
+  - type: input
+    id: android_device
+    attributes:
+      label: Device & Android version
+      placeholder: e.g. Galaxy S24 · Android 16 (ARMv8)
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Zeek DJ
+        2. Tap ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Quick checks
+      options:
+        - label: Reproducible on the latest GitHub release
+        - label: Checked Discord (#support) for known workarounds

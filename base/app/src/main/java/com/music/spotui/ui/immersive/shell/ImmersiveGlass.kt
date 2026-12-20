@@ -140,16 +140,16 @@ private const val THIN_DP = 56f
 /** From this size on a surface is "large" glass: a sheet or a card, whose text must stay readable. */
 private const val LARGE_DP = 200f
 
-/** The glass's own body over the refracted page: dark, so white text holds on any artwork. */
-internal val GlassTint = Color(0xFF1C1C22).copy(alpha = 0.42f)
+/** The glass's own body over the refracted page: translucent dark optical glass matching iOS 26. */
+internal val GlassTint = Color(0xFF1A1A20).copy(alpha = 0.34f)
 
 /** Alpha of the body on large glass: more opaque, there is text on it. */
-private const val LARGE_TINT_ALPHA = 0.60f
+private const val LARGE_TINT_ALPHA = 0.56f
 
-private val GlassShadow = Shadow(radius = 18.dp, color = Color.Black.copy(alpha = 0.22f))
+private val GlassShadow = Shadow(radius = 22.dp, color = Color.Black.copy(alpha = 0.28f))
 
-/** A brighter, thicker specular rim than the library's default, like iOS 26's glass edge. */
-private val GlassHighlight = Highlight(width = 0.75f.dp, alpha = 0.9f)
+/** A crisp specular edge like Apple's iOS 26 Liquid Glass rim. */
+private val GlassHighlight = Highlight(width = 0.9f.dp, alpha = 0.95f)
 
 /** How much the lens bulges while the glass is pressed (fraction of its refraction). */
 private const val PRESS_BULGE = 0.35f
@@ -188,7 +188,7 @@ internal fun Modifier.immersiveLiquidGlass(
             val minDp = size.minDimension / k / density
             val depth = ((minDp - THIN_DP) / (LARGE_DP - THIN_DP)).coerceIn(0f, 1f)
             // Vibrancy, and a touch darker so a bright cover behind never washes the text out.
-            colorControls(brightness = -0.03f, saturation = 1.6f)
+            colorControls(brightness = -0.02f, saturation = 1.75f)
             blur(mix(3.5f, 14f, depth) * density * k)
             if (bend) {
                 val bulge = 1f + PRESS_BULGE * (press?.invoke() ?: 0f)

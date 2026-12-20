@@ -2211,7 +2211,10 @@ class SpotifyPlayer(private val bridge: Bridge, private val scope: CoroutineScop
         })
     }
 
-    override suspend fun clearQueue() { bridge.call("queue.clear") }
+    override suspend fun clearQueue() {
+        bridge.call("queue.clear")
+        _queue.value = _queue.value?.copy(queued = emptyList())
+    }
 
     private fun ref(item: NowPlaying) = buildJsonObject { put("uri", item.uri); item.uid?.let { put("uid", it) } }
 

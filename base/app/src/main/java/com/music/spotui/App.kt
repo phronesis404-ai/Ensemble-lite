@@ -52,6 +52,7 @@ fun App() {
 
     UpdatePrompt()
     com.music.spotui.ui.components.CommunityAnnouncement()
+    com.music.spotui.ui.screens.ObsidianPermissionDialog()
     // The playlists at the top of the library, fetched ahead on Wi-Fi (see PagePrefetch).
     LaunchedEffect(Unit) { com.music.spotui.data.api.PagePrefetch.start() }
 
@@ -76,16 +77,46 @@ fun App() {
     val geniusLang = com.music.spotui.ui.components.readerLanguage()
     val playingUri = com.music.spotui.di.SongPlayer.nowPlaying.value.uri
     val playingCover = com.music.spotui.di.Graph.currentSongState.coverUri.value
-    val liveCoverPalette = com.music.spotui.ui.look.rememberArtworkColors(playingCover.takeIf { it.isNotBlank() })
-    val targetTrackAccent = remember(liveCoverPalette, playingCover) {
-        if (playingCover.isBlank()) null else com.music.spotui.ui.immersive.Immersive.accentFromPalette(liveCoverPalette.colors)
+    val resolvedCoverUrl = remember(playingCover) {
+        playingCover.takeIf { it.isNotBlank() }?.let { com.music.spotui.ui.components.spotifyImageUrl(it) ?: it }
     }
-    val animatedTrackAccent by androidx.compose.animation.animateColorAsState(
-        targetValue = targetTrackAccent ?: androidx.compose.ui.graphics.Color(0xFFFF4F7B),
-        animationSpec = androidx.compose.animation.core.tween(750),
-        label = "appTrackAccent",
-    )
-    com.music.spotui.ui.immersive.Immersive.trackAccent = if (targetTrackAccent != null) animatedTrackAccent else null
+    val liveCoverPalette = com.music.spotui.ui.look.rememberArtworkColors(resolvedCoverUrl)
+    val targetTrackAccent = remember(liveCoverPalette, resolvedCoverUrl) {
+        if (resolvedCoverUrl.isNullOrBlank() || !liveCoverPalette.isFromCover) null
+        else com.music.spotui.ui.immersive.Immersive.accentFromPalette(liveCoverPalette.colors)
+    }
+    val detectedColors = remember(liveCoverPalette, resolvedCoverUrl) {
+        if (resolvedCoverUrl.isNullOrBlank() || !liveCoverPalette.isFromCover) emptyList() else liveCoverPalette.colors
+    }
+    val accentAnim = remember { androidx.compose.animation.Animatable(androidx.compose.ui.graphics.Color(0xFFFF4F7B)) }
+    var snappedFirstCover by remember { mutableStateOf(false) }
+    val immersive = com.music.spotui.ui.navigation.isImmersive()
+    LaunchedEffect(targetTrackAccent, detectedColors, immersive) {
+        com.music.spotui.ui.immersive.Immersive.targetTrackAccent = targetTrackAccent
+        com.music.spotui.ui.immersive.Immersive.detectedCoverColors = detectedColors
+        if (targetTrackAccent != null) {
+            if (!snappedFirstCover) {
+                snappedFirstCover = true
+                accentAnim.snapTo(targetTrackAccent)
+                com.music.spotui.ui.immersive.Immersive.trackAccent = targetTrackAccent
+            } else {
+                accentAnim.animateTo(targetTrackAccent, androidx.compose.animation.core.tween(750))
+            }
+        } else if (snappedFirstCover && immersive) {
+            accentAnim.animateTo(androidx.compose.ui.graphics.Color(0xFFFF4F7B), androidx.compose.animation.core.tween(500))
+            com.music.spotui.ui.immersive.Immersive.trackAccent = null
+        } else {
+            accentAnim.stop()
+            com.music.spotui.ui.immersive.Immersive.trackAccent = null
+        }
+    }
+    LaunchedEffect(accentAnim) {
+        androidx.compose.runtime.snapshotFlow { accentAnim.value }.collect { col ->
+            if (com.music.spotui.ui.immersive.Immersive.targetTrackAccent != null || accentAnim.isRunning) {
+                com.music.spotui.ui.immersive.Immersive.trackAccent = col
+            }
+        }
+    }
     LaunchedEffect(playingUri) {
         if (!playingUri.startsWith("spotify:track:")) return@LaunchedEffect
         kotlinx.coroutines.delay(2_000) // the song's own loads first
@@ -104,6 +135,7 @@ fun App() {
                 "playlist" -> com.music.spotui.ui.navigation.playlistRoute(id)
                 "album" -> com.music.spotui.ui.navigation.albumRoute("", "", id)
                 "artist" -> com.music.spotui.ui.navigation.artistRoute("artist", id)
+                "user" -> com.music.spotui.ui.navigation.profileRoute(id)
                 else -> com.music.spotui.ui.navigation.showRoute(uri)
             })
         }
@@ -113,7 +145,6 @@ fun App() {
 
     // The look (Settings > Display) switches the shell live. The nav host keeps one place in the
     // tree in both looks, so a switch keeps the back stack, the pages' state and the playback.
-    val immersive = com.music.spotui.ui.navigation.isImmersive()
     val haze = com.music.spotui.ui.immersive.shell.rememberImmersiveHazeState()
     // Liquid Glass (Settings > Display): the pages record themselves for the glass to refract.
     // Not provided while it is off or unsupported, so nothing is recorded for no reader.
@@ -215,10 +246,17 @@ private fun UpdatePrompt() {
     }
     val r = release ?: return
     com.music.spotui.extensions.ProtectedSurfaceEffect(app.myspoti.extensions.ProtectedSurface.UPDATE)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val updater = com.music.spotui.data.api.AppUpdater
     val state by updater.state.collectAsState()
-    val start = { scope.launch { updater.update(context, r) }; Unit }
+    val pendingConfirm by updater.pendingConfirm.collectAsState()
+    val start = { updater.start(context, r) }
+    androidx.compose.runtime.LaunchedEffect(pendingConfirm) {
+        val confirm = pendingConfirm ?: return@LaunchedEffect
+        updater.clearPendingConfirm()
+        runCatching { context.startActivity(confirm) }.onFailure { err ->
+            updater.markConfirmFailed(err.message ?: err.javaClass.simpleName)
+        }
+    }
     // Back from the "Install unknown apps" page with the switch on: carry on by itself.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
@@ -293,7 +331,9 @@ private fun UpdateDialog(
                 .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(app.myspoti.engine.R.drawable.spotifu_logo),
+                // painterResource cannot inflate the bitmap-wrapper XML used by Android's launcher icon;
+                // load the underlying PNG directly so the update prompt cannot crash on launch.
+                painter = androidx.compose.ui.res.painterResource(app.myspoti.engine.R.drawable.ensemble_mark_green),
                 contentDescription = null,
                 modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                     .background(tone(0xFF181818)),
@@ -306,7 +346,7 @@ private fun UpdateDialog(
                 modifier = Modifier.padding(top = 18.dp),
             )
             androidx.compose.material3.Text(
-                "Ensemble C₀ $version", color = AppText.copy(alpha = 0.7f),
+                "Ensemble $version", color = AppText.copy(alpha = 0.7f),
                 fontFamily = com.music.spotui.ui.theme.AppSans, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp),
             )
             // What's new (the release's CHANGELOG section), scrollable if long.

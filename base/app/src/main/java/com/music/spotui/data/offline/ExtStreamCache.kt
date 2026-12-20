@@ -98,19 +98,42 @@ object ExtStreamCache {
     private fun key(trackId: String) = "ext:$trackId"
 
     /**
-     * Reads the song at [uri] into the cache, up to half the media cache (a long FLAC is kept in
-     * part: its start, which is what a drop or a skip needs first). Blocking; [keepGoing] false
-     * stops it. Off a metered network only (the caller checks).
+     * Progressive bounded preload cap: avoids downloading entire tracks into memory/cache while
+     * guaranteeing instant gapless startup and resilience across transient network drops.
      */
-    fun cacheAhead(context: Context, uri: Uri, keepGoing: () -> Boolean) {
-        if (uri.scheme != ExtensionAudio.SCHEME) return
-        val cap = com.music.spotui.data.AppStorage.mediaCacheLimit() / 2
+    const val PRELOAD_WIFI_BYTES = 4L * 1024 * 1024
+    const val PRELOAD_CONSTRAINED_BYTES = 1_536L * 1024
+
+    /**
+     * Reads the start of the song at [uri] into the cache up to [maxBytes] (capped to half the
+     * media cache limit). Blocking; [keepGoing] false stops it. Off a metered network or using
+     * [PRELOAD_CONSTRAINED_BYTES] for constrained devices. Returns bytes requested/buffered cap.
+     */
+    fun cacheAhead(
+        context: Context,
+        uri: Uri,
+        maxBytes: Long = PRELOAD_WIFI_BYTES,
+        keepGoing: () -> Boolean,
+    ): Long {
+        if (uri.scheme != ExtensionAudio.SCHEME) return 0L
+        val halfLimit = (com.music.spotui.data.AppStorage.mediaCacheLimit() / 2).coerceAtLeast(512L * 1024)
+        val cap = maxBytes.coerceIn(256L * 1024, halfLimit)
         val spec = DataSpec.Builder().setUri(uri).setLength(cap).build()
-        val writer = CacheWriter(cached(context).createDataSource(), spec, null) { _, _, _ -> }
+        var buffered = 0L
+        val writer = CacheWriter(cached(context).createDataSource(), spec, null) { _, bytesCached, _ ->
+            buffered = bytesCached
+        }
         val watch = Thread {
             while (keepGoing()) runCatching { Thread.sleep(250) }.onFailure { return@Thread }
             writer.cancel()
         }.apply { isDaemon = true; name = "ext-cache-watch"; start() }
-        try { writer.cache() } finally { watch.interrupt() }
+        try {
+            writer.cache()
+        } catch (_: java.io.EOFException) {
+            // Remote file ended before reaching the bounded preload cap; keep the bytes already cached.
+        } finally {
+            watch.interrupt()
+        }
+        return buffered
     }
 }

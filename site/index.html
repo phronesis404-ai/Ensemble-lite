@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090C">
+  <title>Ensemble — Your music. Your flow.</title>
+  <meta name="description" content="Ensemble is an independent community fork and mod of Revera, reshaped into a flexible Android player for your Spotify library with Zeek DJ.">
+  <link rel="icon" type="image/svg+xml" href="assets/ensemble-mark.svg">
+  <link rel="preload" href="assets/fonts/manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/inter.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" data-header>
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Ensemble home">
+        <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="3.4"/>
+          <path class="wave-stroke" d="M 8 32 C 12 32, 14.5 24.5, 20 24.5 C 25.5 24.5, 27.5 32, 32 32 C 36.5 32, 38.5 39.5, 44 39.5 C 49.5 39.5, 52 32, 56 32" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Ensemble</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#zeek">Zeek DJ</a>
+        <a href="dj-demo.html">DJ Demo</a>
+        <a href="#looks">Looks</a>
+        <a href="#features">Features</a>
+        <a href="#build">Build</a>
+        <a href="#credits">Credits</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-ghost btn-sm" href="https://github.com/phronesis404-ai/Ensemble" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          GitHub
+        </a>
+        <a class="btn btn-primary btn-sm" href="#build">Source &amp; Build</a>
+      </div>
+
+      <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav" data-menu-toggle>
+        <span></span><span></span>
+      </button>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden data-mobile-nav>
+      <a href="#zeek">Zeek DJ</a>
+      <a href="dj-demo.html">DJ UI Demo (Now vs. Proposed)</a>
+      <a href="#looks">Looks</a>
+      <a href="#features">Features</a>
+      <a href="#build">Build</a>
+      <a href="#credits">Credits</a>
+      <a href="https://github.com/phronesis404-ai/Ensemble" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="hero-ambient" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <h2 class="hero-kicker">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            A community fork of Revera
+          </h2>
+          <h1 class="hero-title">Your music. Your flow.</h1>
+          <p class="hero-lead">
+            <strong>Ensemble is an independent community fork and mod of Revera, reshaped into a flexible Android player for your Spotify library.</strong> Browse your music, manage playlists, explore lyrics, and shape what plays next. With <strong>Zeek DJ</strong>, guide a live queue using feedback and mood controls.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#zeek">Explore Zeek DJ</a>
+            <a class="btn btn-ghost" href="#build">View build guide</a>
+          </div>
+          <p class="hero-disclaimer"><em>Ensemble is not affiliated with or endorsed by Revera or Spotify.</em></p>
+
+          <dl class="hero-facts" aria-label="Snapshot summary">
+            <div>
+              <dt>Android</dt>
+              <dd>10+ <span class="fact-sub">(minSdk 29)</span></dd>
+            </div>
+            <div>
+              <dt>Snapshot</dt>
+              <dd><code>91408e4c</code></dd>
+            </div>
+            <div>
+              <dt>License</dt>
+              <dd>GPL-3.0</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-stage reveal">
+          <div class="stage-glow" aria-hidden="true" data-stage-glow></div>
+          <div class="phone-pair" data-phone-pair="immersive">
+            <figure class="phone phone-back">
+              <img src="assets/screenshots/immersive-home.jpg" width="540" height="1098" alt="Ensemble Immersive home screen showing library shortcuts, playlists, and floating player bar" data-hero-home>
+            </figure>
+            <figure class="phone phone-front">
+              <img src="assets/screenshots/immersive-player.jpg" width="540" height="1098" alt="Ensemble Immersive now playing screen with album artwork, playback controls, lyrics, and queue shortcuts" data-hero-player>
+            </figure>
+          </div>
+          <div class="look-switcher" role="tablist" aria-label="Switch hero app look">
+            <button class="switch-pill is-active" type="button" role="tab" aria-selected="true" data-hero-look="immersive">
+              <span class="dot dot-pink" aria-hidden="true"></span> Immersive
+            </button>
+            <button class="switch-pill" type="button" role="tab" aria-selected="false" data-hero-look="classic">
+              <span class="dot dot-green" aria-hidden="true"></span> Classic
+            </button>
+          </div>
+          <p class="stage-caption">Real UI screenshots from the included source snapshot (<code>docs/screenshots/</code>).</p>
+        </div>
+      </div>
+
+      <svg class="hero-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="wave-line wave-line-1" d="M0,62 C180,22 360,102 540,62 C720,22 900,102 1080,62 C1260,22 1350,52 1440,60"/>
+        <path class="wave-line wave-line-2" d="M0,74 C220,112 400,34 620,74 C840,114 1040,34 1260,72 C1340,86 1400,74 1440,68"/>
+      </svg>
+    </section>
+
+    <!-- Brand visual strip -->
+    <section class="visual-band" aria-label="Ensemble emblem artwork">
+      <div class="container">
+        <figure class="editorial-banner reveal">
+          <img src="assets/images/ensemble-hero-banner.jpg" width="1376" height="768" alt="Ensemble circular acoustic wave mark rendered in frosted glass with rose and amber rim lighting on matte obsidian vinyl grooves" loading="lazy">
+          <figcaption class="editorial-caption">
+            <span>Ensemble emblem</span>
+            <span class="caption-sep" aria-hidden="true">·</span>
+            <span>Six launcher colorways included under <code>base/app/src/main/res/drawable-nodpi/</code></span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Zeek DJ interactive showcase -->
+    <section class="section zeek-section" id="zeek">
+      <div class="container zeek-grid">
+        <div class="zeek-copy reveal">
+          <p class="section-label">
+            <span class="zeek-chip-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="3.2" height="10" rx="1.6"/><rect x="8.4" y="4" width="3.2" height="16" rx="1.6"/><rect x="13.8" y="8" width="3.2" height="12" rx="1.6"/><rect x="19.2" y="12" width="3.2" height="8" rx="1.6"/></svg>
+            </span>
+            Zeek DJ
+          </p>
+          <h2 class="section-title">Set the direction.<br>Zeek handles the flow.</h2>
+          <p class="section-body">
+            Zeek lives directly inside Ensemble as a personal DJ over your Spotify session. Pick one of six mood curves or design your own in the Custom Vibe Builder, steer live toward familiar or obscure cuts with "Why this track?" tags, save sets straight to Spotify playlists, share BPM session cards, link sleep wind-down to Descend, and enable offline Zeek Voice Studio commentary.
+          </p>
+
+          <ul class="detail-list">
+            <li>
+              <svg class="li-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h3l2.5-6 4 12 2.5-6H20"/></svg>
+              <div>
+                <strong>Six live mood modes</strong>
+                <span>Chill, Workout, Ascend, Descend, Night drive, and Party — smoothstep energy &amp; BPM arcs across the set.</span>
+              </div>
+            </li>
+            <li>
+              <svg class="li-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 10v11H4V10h3Zm4 11h6.8a2 2 0 0 0 1.96-1.6l1.1-5.5A2 2 0 0 0 18.9 11H15l.7-4.1A2 2 0 0 0 13.73 4.5L11 10v11Z"/></svg>
+              <div>
+                <strong>On-device feedback</strong>
+                <span>Likes and dislikes bias tracks, artists, and genres locally in <code>zeek_local_preferences</code> — never uploaded by the store.</span>
+              </div>
+            </li>
+            <li>
+              <svg class="li-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+              <div>
+                <strong>Mix it up &amp; live refill</strong>
+                <span>Rotates through related artists while avoiding recently surfaced songs, and keeps up to 8 upcoming tracks queued.</span>
+              </div>
+            </li>
+            <li>
+              <svg class="li-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3"/></svg>
+              <div>
+                <strong>Optional offline voice</strong>
+                <span>Short DJ commentary using Android’s installed device speech voices, configurable by voice and speaking rate.</span>
+              </div>
+            </li>
+          </ul>
+
+          <p class="honest-note">
+            <strong>Playback note:</strong> AutoMix transitions apply to supported local and extension audio. Zeek’s Spotify picks can’t be AutoMixed and use the normal Spotify handoff.
+          </p>
+          <div class="zeek-demo-link">
+            <a class="btn btn-ghost btn-sm" href="dj-demo.html">Open Now vs. Proposed DJ Demo →</a>
+          </div>
+        </div>
+
+        <div class="zeek-console reveal" aria-label="Interactive Zeek DJ vibe curve preview">
+          <div class="console-header">
+            <div>
+              <span class="console-eyebrow">INTERACTIVE PREVIEW</span>
+              <h3 class="console-title">Choose a vibe</h3>
+            </div>
+            <span class="console-badge" data-vibe-range>88 BPM · 24% energy</span>
+          </div>
+
+          <div class="vibe-grid" role="radiogroup" aria-label="Zeek DJ vibe modes">
+            <button class="vibe-pill is-active" type="button" role="radio" aria-checked="true" data-vibe="CHILL">
+              <span class="vibe-name">Chill</span>
+              <span class="vibe-hint">Easy pace</span>
+            </button>
+            <button class="vibe-pill" type="button" role="radio" aria-checked="false" data-vibe="WORKOUT">
+              <span class="vibe-name">Workout</span>
+              <span class="vibe-hint">High energy</span>
+            </button>
+            <button class="vibe-pill" type="button" role="radio" aria-checked="false" data-vibe="ASCEND">
+              <span class="vibe-name">Ascend</span>
+              <span class="vibe-hint">Calm → vibrant</span>
+            </button>
+            <button class="vibe-pill" type="button" role="radio" aria-checked="false" data-vibe="DESCEND">
+              <span class="vibe-name">Descend</span>
+              <span class="vibe-hint">Vibrant → calm</span>
+            </button>
+            <button class="vibe-pill" type="button" role="radio" aria-checked="false" data-vibe="NIGHT_DRIVE">
+              <span class="vibe-name">Night drive</span>
+              <span class="vibe-hint">Steady cruise</span>
+            </button>
+            <button class="vibe-pill" type="button" role="radio" aria-checked="false" data-vibe="PARTY">
+              <span class="vibe-name">Party</span>
+              <span class="vibe-hint">Keep it lively</span>
+            </button>
+          </div>
+
+          <div class="curve-card">
+            <div class="curve-head">
+              <span class="curve-label">8-track set energy &amp; tempo arc</span>
+              <span class="curve-meta" data-vibe-summary>Target curve from <code>DjSetPlanner.kt</code></span>
+            </div>
+            <svg class="curve-svg" viewBox="0 0 420 132" role="img" aria-label="Target energy curve across 8 queue slots" data-curve-svg>
+              <defs>
+                <linearGradient id="curveFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FF7894" stop-opacity="0.34"/>
+                  <stop offset="100%" stop-color="#FF7894" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+              <g class="curve-gridlines">
+                <line x1="20" y1="20" x2="400" y2="20"/>
+                <line x1="20" y1="60" x2="400" y2="60"/>
+                <line x1="20" y1="100" x2="400" y2="100"/>
+              </g>
+              <path class="curve-area" d="" fill="url(#curveFill)" data-curve-area/>
+              <path class="curve-line" d="" fill="none" stroke="#FF7894" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" data-curve-line/>
+              <g data-curve-points></g>
+            </svg>
+            <div class="slot-strip" data-slot-strip aria-label="Simulated 8 queue slots"></div>
+          </div>
+
+          <div class="console-footer">
+            <div class="feedback-sim" aria-label="Test feedback bias">
+              <span class="feedback-label" data-feedback-status>Bias: neutral</span>
+              <div class="feedback-btns">
+                <button class="icon-btn" type="button" data-feedback="like" aria-label="Bias curve slightly up (like)" title="Like direction">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10v11H4V10h3Zm4 11h6.8a2 2 0 0 0 1.96-1.6l1.1-5.5A2 2 0 0 0 18.9 11H15l.7-4.1A2 2 0 0 0 13.73 4.5L11 10v11Z"/></svg>
+                </button>
+                <button class="icon-btn" type="button" data-feedback="dislike" aria-label="Bias curve slightly down (dislike)" title="Dislike direction">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 14V3h3v11h-3ZM13 3H6.2a2 2 0 0 0-1.96 1.6l-1.1 5.5A2 2 0 0 0 5.1 13H9l-.7 4.1a2 2 0 0 0 1.97 2.4L13 14V3Z"/></svg>
+                </button>
+              </div>
+            </div>
+            <button class="btn btn-mix" type="button" data-mix-btn>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+              Mix it up
+            </button>
+          </div>
+          <p class="console-note">Curve preview uses the real smoothstep interpolation from <code>DjVibe</code>. Actual tracks and radio seeds load from your Spotify account inside the app.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two looks gallery -->
+    <section class="section" id="looks">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <p class="section-label">Interface</p>
+            <h2 class="section-title">Two looks, switched in Settings.</h2>
+          </div>
+          <div class="filter-tabs" role="tablist" aria-label="Filter screenshots by look">
+            <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-look-filter="all">All (6)</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-look-filter="immersive">Immersive</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-look-filter="classic">Classic</button>
+          </div>
+        </div>
+
+        <div class="gallery-grid" data-gallery>
+          <figure class="shot-card reveal" data-category="immersive">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/immersive-home.jpg" data-lightbox-caption="Immersive look — Home screen with frosted tab bar, library shortcuts, and mini player.">
+              <img src="assets/screenshots/immersive-home.jpg" width="540" height="1098" alt="Immersive home screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-pink">Immersive</span>
+              <span class="shot-name">Home</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card reveal" data-category="immersive">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/immersive-player.jpg" data-lightbox-caption="Immersive look — Full player with backdrop tint, audio details, lyrics, and queue controls.">
+              <img src="assets/screenshots/immersive-player.jpg" width="540" height="1098" alt="Immersive player screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-pink">Immersive</span>
+              <span class="shot-name">Player</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card reveal" data-category="classic">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/home.jpg" data-lightbox-caption="Classic look — Home feed with filter chips, quick shortcuts, and Daily Mixes.">
+              <img src="assets/screenshots/home.jpg" width="540" height="1098" alt="Classic home screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-green">Classic</span>
+              <span class="shot-name">Home</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card reveal" data-category="classic">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/player.jpg" data-lightbox-caption="Classic look — Player screen with shuffle, repeat, device picker, and expandable lyrics sheet.">
+              <img src="assets/screenshots/player.jpg" width="540" height="1098" alt="Classic player screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-green">Classic</span>
+              <span class="shot-name">Player</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card reveal" data-category="classic">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/artist.jpg" data-lightbox-caption="Classic look — Artist page with monthly listeners, liked songs by artist, and popular tracks.">
+              <img src="assets/screenshots/artist.jpg" width="540" height="1098" alt="Classic artist screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-green">Classic</span>
+              <span class="shot-name">Artist</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card reveal" data-category="classic">
+            <button class="shot-trigger" type="button" data-lightbox-src="assets/screenshots/album.jpg" data-lightbox-caption="Classic look — Album page with tracklist and quick playback actions.">
+              <img src="assets/screenshots/album.jpg" width="540" height="1098" alt="Classic album screen screenshot" loading="lazy">
+            </button>
+            <figcaption>
+              <span class="shot-tag tag-green">Classic</span>
+              <span class="shot-name">Album</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <p class="section-footnote">The Immersive look is ported from <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener noreferrer">BitChord</a> (GPL-3.0-or-later). Screenshots are preserved directly from the project snapshot and may reflect upstream UI languages.</p>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <p class="section-label">Capabilities</p>
+            <h2 class="section-title">Everything your library needs — built in.</h2>
+          </div>
+          <p class="section-subhead">Reshaped around flexible listening, queue control, and open extensibility without hiding how it works.</p>
+        </div>
+
+        <div class="visual-duo reveal">
+          <figure class="duo-card">
+            <img src="assets/images/zeek-dj-visual.jpg" width="1376" height="768" alt="Layered translucent soundwaves shifting from deep plum through coral-rose to warm amber over dark smoked glass" loading="lazy">
+            <figcaption>
+              <strong>Zeek DJ mood arcs</strong>
+              <span>Guided energy and tempo progression across a live 8-track queue.</span>
+            </figcaption>
+          </figure>
+          <figure class="duo-card">
+            <img src="assets/images/ensemble-audio-visual.jpg" width="1376" height="768" alt="Two smoked-glass vinyl discs lit in coral-rose and emerald green linked by glowing crossfade threads" loading="lazy">
+            <figcaption>
+              <strong>AutoMix &amp; dual aesthetics</strong>
+              <span>Beat-matched transitions for local/extension audio alongside Immersive &amp; Classic looks.</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <span class="feature-num">01</span>
+            <h3>Spotify library &amp; playback</h3>
+            <p>Browse Home, Search, New releases, Library folders, artists, albums, podcasts, and audiobooks. Sign in directly on Spotify’s own page with Spotify Connect, Jam, and Android Auto support.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">02</span>
+            <h3>Word-by-word lyrics &amp; meanings</h3>
+            <p>Follow synced lyrics (word-by-word or line-by-line) with translation, customizable pastel tints and text scale, plus song meanings and line annotations powered by Genius.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">03</span>
+            <h3>Playlists &amp; dynamic queue</h3>
+            <p>Create, edit, sort, and collaborate on playlists. Search upcoming tracks, filter by mood or genre, launch Surprise Me mixes, drag to reorder, or save your queue as a Spotify playlist.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">04</span>
+            <h3>AutoMix for local &amp; extension audio</h3>
+            <p>Pure Kotlin beat/downbeat analysis using Beat This! small0 (int8 ONNX), Camelot harmonic matching, and dual-deck EQ/fader transitions on supported local and extension streams.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">05</span>
+            <h3>Sandboxed extensions</h3>
+            <p>Load third-party scripts in a Rhino sandbox for audio sources, downloads, lyrics, or Home shelves. Every permission is shown up front, with user-controlled source priority order.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">06</span>
+            <h3>Audio controls &amp; beyond phone</h3>
+            <p>10-band equalizer, playback speed, per-output audio profiles (USB DAC, wired, Bluetooth, speaker), Stats for Nerds, optional Live Radio (Radio Browser), plus Android TV and Wear OS modules.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Build & Architecture -->
+    <section class="section" id="build">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <p class="section-label">Source &amp; Build</p>
+            <h2 class="section-title">Open source, ready to compile.</h2>
+          </div>
+          <p class="section-subhead">Imported from snapshot <code>91408e4c</code> of <code>phronesis404-ai/revera-mod</code> — 2,456 project files plus inventory and SHA-256 checksums, including the Zeek DJ queue replacement update.</p>
+        </div>
+
+        <div class="build-grid">
+          <div class="spec-panel reveal">
+            <dl class="spec-table">
+              <div><dt>Application ID</dt><dd><code>app.ensemble.dev</code></dd></div>
+              <div><dt>Mix Lab ID</dt><dd><code>app.ensemble.automixlab</code></dd></div>
+              <div><dt>Default version</dt><dd><code>1.0.14</code> <span class="muted">(CHANGELOG: 1.0.12-beta.1)</span></dd></div>
+              <div><dt>Android SDK</dt><dd>min <code>29</code> · target <code>36</code> · compile <code>37</code></dd></div>
+              <div><dt>Target ABIs</dt><dd><code>arm64-v8a</code>, <code>armeabi-v7a</code>, universal / TV</dd></div>
+              <div><dt>JDK &amp; native</dt><dd>JDK 17+ · NDK <code>28.0.13004108</code> optional for Rust rebuild</dd></div>
+              <div><dt>Archive SHA-256</dt><dd><code class="sha">affb145c4f7d…c40263cc5f8c</code></dd></div>
+              <div><dt>License</dt><dd><code>GPL-3.0-only</code></dd></div>
+            </dl>
+          </div>
+
+          <div class="code-panel reveal">
+            <div class="code-head">
+              <span>Build from <code>base/</code></span>
+              <button class="copy-btn" type="button" data-copy-target="build-commands">Copy</button>
+            </div>
+            <pre><code id="build-commands">cd base
+./gradlew assembleDebug
+./gradlew testDebugUnitTest</code></pre>
+            <p class="code-foot">Checked-in ARM libraries live under <code>base/engine-android/src/main/jniLibs/</code>. Release signing is handled separately via GitHub Actions secrets; <code>.env.example</code> is reference-only and contains no credentials.</p>
+          </div>
+        </div>
+
+        <div class="modules-strip reveal" aria-label="Gradle modules">
+          <div class="modules-head">
+            <span class="modules-label">Gradle modules in <code>base/</code></span>
+            <span class="modules-hint">Select a module to inspect its role</span>
+          </div>
+          <div class="module-pills" role="tablist" aria-label="Repository modules">
+            <button class="module-pill is-active" type="button" role="tab" aria-selected="true" data-module="app">:app</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="automix">:automix</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="api-spotify">:api-spotify</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="host-android">:host-android</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="engine-android">:engine-android</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="extensions">:extensions</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="api-ytmusic">:api-ytmusic</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="catalog">:catalog</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="wear">:wear</button>
+            <button class="module-pill" type="button" role="tab" aria-selected="false" data-module="pass">:pass</button>
+          </div>
+          <p class="module-detail" data-module-detail><strong>:app</strong> — Jetpack Compose UI (Classic &amp; Immersive looks), Zeek DJ screens/replenisher, widgets/QS tile/shortcuts, Android TV interface, and app wiring. Paired with <strong>:zeek-voice</strong> for offline Voice Studio playback and commentary policy.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Transparency -->
+    <section class="section transparency-section" id="transparency">
+      <div class="container">
+        <div class="trust-grid reveal">
+          <div class="trust-item">
+            <h3>On-device preferences</h3>
+            <p>Zeek DJ feedback is stored locally in <code>zeek_local_preferences</code> with bounded ID sets. No listening history or rating is uploaded by the feedback store.</p>
+          </div>
+          <div class="trust-item">
+            <h3>External services</h3>
+            <p>Connects to Spotify for your library and Web Player session, plus lyrics providers, Genius, translation, YouTube Music, and Radio Browser when enabled.</p>
+          </div>
+          <div class="trust-item">
+            <h3>Clear boundaries</h3>
+            <p>Ships no download source and no DRM circumvention. No ad is ever marked as heard. Note that blocking ads violates Spotify’s Terms of Use.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Credits & Lineage -->
+    <section class="section" id="credits">
+      <div class="container">
+        <div class="credits-panel reveal">
+          <div>
+            <p class="section-label">Lineage &amp; GPL-3.0 Credits</p>
+            <h2 class="section-title">Standing on open shoulders.</h2>
+            <p class="section-body">Ensemble preserves GPL-3.0 licensing and upstream attribution across every layer of the stack.</p>
+            <ol class="lineage" aria-label="Fork lineage">
+              <li><a href="https://github.com/kota-zo/myspoti" target="_blank" rel="noopener noreferrer">Myspoti</a></li>
+              <li aria-hidden="true">→</li>
+              <li><a href="https://github.com/kota-zo/Orpheon" target="_blank" rel="noopener noreferrer">Orpheon</a></li>
+              <li aria-hidden="true">→</li>
+              <li><a href="https://github.com/caruno-git/Revera" target="_blank" rel="noopener noreferrer">Revera</a></li>
+              <li aria-hidden="true">→</li>
+              <li class="is-current">Ensemble</li>
+            </ol>
+          </div>
+          <div class="credits-list">
+            <a class="credit-row" href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener noreferrer">
+              <strong>BitChord</strong>
+              <span>Immersive look &amp; equalizer · GPL-3.0+</span>
+            </a>
+            <a class="credit-row" href="https://github.com/Spotui/Spotui" target="_blank" rel="noopener noreferrer">
+              <strong>Spotui / Metrolist</strong>
+              <span>Classic UI lineage &amp; DASH remux · GPL-3.0</span>
+            </a>
+            <a class="credit-row" href="https://github.com/TeamNewPipe/NewPipeExtractor" target="_blank" rel="noopener noreferrer">
+              <strong>NewPipeExtractor</strong>
+              <span>Music video extraction · GPL-3.0</span>
+            </a>
+            <div class="credit-row is-static">
+              <strong>Beat This! · Reorderable · Inter &amp; Manrope</strong>
+              <span>MIT / Apache-2.0 / SIL OFL 1.1 — see <code>THIRD_PARTY_NOTICES.md</code></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" stroke="currentColor" stroke-width="3.4"/>
+          <path d="M 8 32 C 12 32, 14.5 24.5, 20 24.5 C 25.5 24.5, 27.5 32, 32 32 C 36.5 32, 38.5 39.5, 44 39.5 C 49.5 39.5, 52 32, 56 32" stroke="var(--accent)" stroke-width="3.4" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <p class="footer-title">Ensemble</p>
+          <p class="footer-disclaimer"><em>Ensemble is not affiliated with or endorsed by Revera or Spotify.</em></p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/phronesis404-ai/Ensemble" target="_blank" rel="noopener noreferrer">Repository</a>
+        <a href="#build">Build guide</a>
+        <a href="#credits">GPL-3.0 credits</a>
+        <span class="footer-copy">Spotify is a trademark of Spotify AB.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox dialog -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview" hidden data-lightbox>
+    <button class="lightbox-backdrop" type="button" aria-label="Close preview" data-lightbox-close></button>
+    <div class="lightbox-content">
+      <button class="lightbox-close" type="button" aria-label="Close preview" data-lightbox-close>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <img src="" alt="" data-lightbox-img>
+      <p data-lightbox-caption></p>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
+</body>
+</html>

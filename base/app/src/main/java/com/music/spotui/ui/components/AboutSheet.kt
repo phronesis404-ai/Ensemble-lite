@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import app.myspoti.engine.BuildConfig
 import app.myspoti.engine.R
 
-const val DISCORD_URL = "https://discord.gg/TtxSAvhUc"
+const val DISCORD_URL = "https://discord.gg/xJuu37Jtp"
 
 
 private fun openUrl(context: Context, url: String) {
@@ -57,11 +57,12 @@ fun AboutSheet(onDismiss: () -> Unit) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp)) {
                 Image(
-                    painterResource(R.drawable.spotifu_logo), contentDescription = null,
+                    // painterResource cannot inflate the bitmap-wrapper XML used by Android's launcher icon.
+                    painterResource(R.drawable.ensemble_mark_green), contentDescription = null,
                     modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(tone(0xFF121212)),
                 )
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text("Ensemble C₀", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Ensemble", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${stringResource(R.string.settings_item_version_title)} ${BuildConfig.VERSION_NAME}",
                         color = AppMuted, fontSize = 13.sp)
                 }
@@ -69,7 +70,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Text(stringResource(R.string.about_free), color = AppMuted, fontSize = 13.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp))
             AboutRow(stringResource(R.string.about_discord), stringResource(R.string.about_discord_detail)) { openUrl(context, DISCORD_URL) }
-            AboutRow("Forgejo", stringResource(R.string.about_github_detail)) { openUrl(context, BuildConfig.PROJECT_URL) }
+            AboutRow("GitHub", stringResource(R.string.about_github_detail)) { openUrl(context, BuildConfig.PROJECT_URL) }
             AboutRow("Origin: Myspoti (GPL-3.0)", "https://github.com/kota-zo/myspoti") { openUrl(context, "https://github.com/kota-zo/myspoti") }
         }
     }

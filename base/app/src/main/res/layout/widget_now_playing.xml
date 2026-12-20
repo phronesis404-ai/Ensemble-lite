@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home screen widget (4x1): cover, title and artist, previous / play-pause / next. -->
+<!-- Upgraded Home screen widget (4x1+): cover, title/artist, quick Zeek launch, previous / play-pause / next. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -7,7 +7,7 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:padding="10dp">
 
     <ImageView
         android:id="@+id/widget_cover"
@@ -46,25 +46,35 @@
     </LinearLayout>
 
     <ImageButton
+        android:id="@+id/widget_zeek"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="4dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/shortcut_zeek_long"
+        android:scaleType="centerCrop"
+        android:src="@drawable/zeek_dj_logo" />
+
+    <ImageButton
         android:id="@+id/widget_previous"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/widget_previous"
         android:src="@drawable/msp_ic_previous" />
 
     <ImageButton
         android:id="@+id/widget_play"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/widget_play_pause"
         android:src="@drawable/msp_ic_play" />
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/widget_next"
         android:src="@drawable/msp_ic_next" />

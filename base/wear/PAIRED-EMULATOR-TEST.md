@@ -6,9 +6,9 @@ These are operator instructions. The phone owner supplies and operates the handh
 
 | Handheld build | Watch build from `base/` | Expected application ID | Signing |
 | --- | --- | --- | --- |
-| Ordinary debug | `./gradlew :wear:assembleDebug` | `app.ensemblelite.dev` | Same Android debug key on both, not merely two debug keys |
-| Optimized dev (`-PoverDev`) | `./gradlew :wear:assembleRelease -PoverDev` | `app.ensemblelite.dev` | Same release key if configured; otherwise same debug key. A debug watch also works if its cert matches. |
-| Ordinary release | `./gradlew :wear:assembleRelease` | `app.ensemblelite.dev` | Same release key on both for published builds |
+| Ordinary debug | `./gradlew :wear:assembleDebug` | `app.ensemble.dev` | Same Android debug key on both, not merely two debug keys |
+| Optimized dev (`-PoverDev`) | `./gradlew :wear:assembleRelease -PoverDev` | `app.ensemble.dev` | Same release key if configured; otherwise same debug key. A debug watch also works if its cert matches. |
+| Ordinary release | `./gradlew :wear:assembleRelease` | `app.ensemble.dev` | Same release key on both for published builds |
 | Mix Lab (only if intentionally testing it) | Matching build type with `-PautomixLab` | `app.ensemble.automixlab` | Compare certificates as above |
 
 Use a supported Gradle JDK (JDK 21 on this host) and set `ANDROID_HOME` to the installed SDK. Watch APKs are under `base/wear/build/outputs/apk/{debug,release}/`. Before installing, run `$ANDROID_HOME/build-tools/37.0.0/aapt.exe dump badging <apk>` and `$ANDROID_HOME/build-tools/37.0.0/apksigner.bat verify --print-certs <apk>` on the watch APK and the **exact** handheld artifact provided by its owner. Compare the package and signer SHA-256. A matching label or build type is not evidence of a match. Do not share signing keys or account/session data. Watch release reads the same `MYSPOTI_KEYSTORE*` / `MYSPOTI_KEY_*` inputs or `base/keystore/keystore.properties` as the handheld.

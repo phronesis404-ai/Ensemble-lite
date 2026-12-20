@@ -9,10 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+
+/** Picks high-contrast foreground text/icon color for any preset, adaptive, or custom accent. */
+internal fun onAccentColor(accent: Color): Color =
+    if (accent.luminance() < 0.35f) Color.White else Color.Black
 
 /**
  * Spotify's dark palette, so the Material components that read the scheme (switches,
@@ -22,34 +27,34 @@ import androidx.core.view.WindowCompat
  */
 private fun spotifyColorScheme(accent: Color) = darkColorScheme(
     primary = accent,
-    onPrimary = Color.Black,
+    onPrimary = onAccentColor(accent),
     primaryContainer = accent,
-    onPrimaryContainer = Color.Black,
+    onPrimaryContainer = onAccentColor(accent),
     secondary = Color.White,
     onSecondary = Color.Black,
-    secondaryContainer = Color(0xFF2A2A2A),
-    onSecondaryContainer = Color.White,
+    secondaryContainer = Color(0xFF1F1F24),
+    onSecondaryContainer = Color(0xFFF5F5F7),
     tertiary = accent,
-    onTertiary = Color.Black,
+    onTertiary = onAccentColor(accent),
     background = AppBackground,
-    onBackground = Color.White,
+    onBackground = Color(0xFFF5F5F7),
     surface = AppBackground,
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF2A2A2A),
-    onSurfaceVariant = Color(0xFFB3B3B3),
+    onSurface = Color(0xFFF5F5F7),
+    surfaceVariant = Color(0xFF1F1F24),
+    onSurfaceVariant = Color(0xFFA1A1AA),
     surfaceTint = Color.Transparent,
     surfaceDim = AppBackground,
-    surfaceBright = Color(0xFF2A2A2A),
+    surfaceBright = Color(0xFF26262C),
     surfaceContainerLowest = AppBackground,
-    surfaceContainerLow = Color(0xFF181818),
-    surfaceContainer = Color(0xFF1F1F1F),
-    surfaceContainerHigh = Color(0xFF282828),
-    surfaceContainerHighest = Color(0xFF3E3E3E),
-    inverseSurface = Color.White,
+    surfaceContainerLow = Color(0xFF141418),
+    surfaceContainer = Color(0xFF1A1A1F),
+    surfaceContainerHigh = Color(0xFF222228),
+    surfaceContainerHighest = Color(0xFF2E2E36),
+    inverseSurface = Color(0xFFF5F5F7),
     inverseOnSurface = Color.Black,
     inversePrimary = accent,
-    outline = Color(0xFF727272),
-    outlineVariant = Color(0xFF3E3E3E),
+    outline = Color(0xFF52525B),
+    outlineVariant = Color(0xFF2C2C34),
     error = Color(0xFFF3727F),
     onError = Color.Black,
     scrim = Color.Black,

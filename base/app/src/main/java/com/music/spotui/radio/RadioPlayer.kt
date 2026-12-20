@@ -2,6 +2,9 @@ package com.music.spotui.radio
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.music.spotui.data.local.LocalTrack
 import com.music.spotui.di.Graph
 import com.music.spotui.di.LocalPlayer
@@ -18,13 +21,19 @@ import kotlinx.coroutines.launch
  * session or notification exists here, so removing this file removes the feature cleanly.
  */
 object RadioPlayer {
-    private var started: RadioStation? = null
+    private var started by mutableStateOf<RadioStation?>(null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Clears the tracked station when [LocalPlayer] switches straight to a non-radio track. */
+    internal fun clearStarted() {
+        started = null
+    }
 
     /** The station [LocalPlayer] is on (playing or paused) — null once anything else plays, or nothing does. */
     fun current(): RadioStation? {
         val station = started ?: return null
+        if (!LocalPlayer.active.value) return null
         return station.takeIf { LocalPlayer.current()?.let { it.isRadio && it.id == stableId(station) } == true }
     }
 

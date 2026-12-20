@@ -28,6 +28,8 @@ import androidx.navigation.NavGraphBuilder
 import com.music.spotui.ui.theme.AppBackground
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -53,10 +55,28 @@ fun MyNavHost(
 ) {
 
     val context = LocalContext.current
-    // A persisted DJ session resumes on its own interface after the app process is recreated.
-    // Capture once so turning DJ Mode on later never resets the live navigation back stack.
-    val startDestination = androidx.compose.runtime.remember {
-        if (com.music.spotui.zeek.ZeekSetStore.active.value) Routes.Zeek.route else Routes.Home.route
+    // Always keep Home as the root of the back stack so pressing Back from Zeek DJ never closes
+    // the app or traps the user until cache/data is cleared.
+    val startDestination = Routes.Home.route
+    LaunchedEffect(Unit) {
+        if (com.music.spotui.zeek.ZeekSetStore.active.value &&
+            com.music.spotui.zeek.AppLaunchBridge.pendingDestination.value == null
+        ) {
+            navHostController.navigate(Routes.Zeek.route) { launchSingleTop = true }
+        }
+    }
+    val pendingDest by com.music.spotui.zeek.AppLaunchBridge.pendingDestination.collectAsState()
+    LaunchedEffect(pendingDest) {
+        val dest = pendingDest ?: return@LaunchedEffect
+        com.music.spotui.zeek.AppLaunchBridge.pendingDestination.value = null
+        val target = when (dest) {
+            com.music.spotui.zeek.AppLaunchBridge.DEST_ZEEK -> Routes.Zeek.route
+            com.music.spotui.zeek.AppLaunchBridge.DEST_LIKED -> Routes.Liked.route
+            com.music.spotui.zeek.AppLaunchBridge.DEST_SEARCH -> Routes.Search.route
+            else -> null
+        } ?: return@LaunchedEffect
+        com.music.spotui.ui.navigation.PlayerSheet.close()
+        navHostController.navigate(target) { launchSingleTop = true }
     }
     // The look (Settings > Display) is read through State objects: the graph builder and the
     // transitions keep the same lambdas, so a switch never rebuilds the graph (or the back stack).
@@ -97,7 +117,12 @@ fun MyNavHost(
         page(Routes.El.route) {
             com.music.spotui.el.ElRadioScreen(navController = navHostController)
         }
+
         page(Routes.Zeek.route) {
+            com.music.spotui.el.ElRadioScreen(navController = navHostController)
+        }
+
+        page(Routes.YouRadio.route) {
             com.music.spotui.el.ElRadioScreen(navController = navHostController)
         }
 
@@ -418,6 +443,7 @@ val LocalPageSettled = androidx.compose.runtime.staticCompositionLocalOf<android
     androidx.compose.runtime.mutableStateOf(true)
 }
 
-/** The Nightly edition ships only the standard Classic layout. */
+/** The Immersive look is on (Settings > Display, or the onboarding's look step). */
 @Composable
-internal fun isImmersive(): Boolean = false
+internal fun isImmersive(): Boolean =
+    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.IMMERSIVE

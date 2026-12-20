@@ -1,7 +1,7 @@
 package com.music.spotui.data.preferences
 
 /*
- * Single app presentation for the Nightly build: Classic.
+ * The app's look: Classic (today's) or Immersive, picked during the onboarding.
  */
 
 import android.content.Context
@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Kept for legacy preference migration; Nightly always resolves to [CLASSIC]. */
+/** The two looks. [CLASSIC] is the default, so nothing changes for anyone who has not chosen. */
 enum class Look {
     CLASSIC, IMMERSIVE;
 
@@ -25,15 +25,12 @@ object LookPref {
     private const val KEY_OFFERED = "look_offered"
 
     /** The chosen look, as Compose state: everything reading it redraws when it changes. */
-    var look by mutableStateOf(Look.CLASSIC)
+    var look by mutableStateOf(Look.of(prefs(com.music.spotui.di.Graph.app).getString(KEY, null)))
         private set
 
-    @Suppress("UNUSED_PARAMETER")
     fun set(c: Context, value: Look) {
-        // The Nightly build has a single Classic presentation. Normalize old Immersive preferences
-        // so a previously customized install also returns to the standard layout.
-        look = Look.CLASSIC
-        prefs(c).edit().putString(KEY, Look.CLASSIC.name).apply()
+        look = value
+        prefs(c).edit().putString(KEY, value.name).apply()
     }
 
     /** The look step of the onboarding was seen (new installs and updates alike). */

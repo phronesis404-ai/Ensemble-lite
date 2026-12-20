@@ -108,9 +108,9 @@ fun MainBottomNavigation(navController: NavHostController) {
                         // so covers scrolling underneath never compete with the labels.
                         else Modifier.background(Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.3f to AppShade.copy(alpha = 0.7f),
-                            0.6f to AppShade.copy(alpha = 0.92f),
-                            1f to AppShade,
+                            0.25f to com.music.spotui.ui.theme.AppBackground.copy(alpha = 0.72f),
+                            0.55f to com.music.spotui.ui.theme.AppBackground.copy(alpha = 0.94f),
+                            1f to com.music.spotui.ui.theme.AppBackground,
                         ))
                     )
             ) {
@@ -134,7 +134,7 @@ fun MainBottomNavigation(navController: NavHostController) {
 
 
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     val tabs = rememberTabNavigation(navController)
                     // Large windows and a phone on its side: the tabs are in the rail at the side (MainNavigationRail).
                     if (!com.music.spotui.ui.components.windowSize().navigationRail) {

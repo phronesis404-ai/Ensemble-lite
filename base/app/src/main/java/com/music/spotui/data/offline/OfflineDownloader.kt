@@ -151,6 +151,8 @@ object OfflineDownloader {
         quality: com.music.spotui.data.preferences.DownloadQuality? = null,
         /** Started by the app (a downloaded list keeping in step), not by a tap. */
         auto: Boolean = false,
+        /** Skip tracks already present in the user's Local Library to avoid duplicate copies. */
+        skipLocalMatches: Boolean = true,
     ) {
         if (!ready(auto)) return
         if (auto) {
@@ -165,7 +167,23 @@ object OfflineDownloader {
         val q = quality?.let { com.music.spotui.data.preferences.DownloadQuality.saved(it.name) }?.name.orEmpty()
         // Episodes go to PodcastDownloader: their id is no track id, so the download-source lookup
         // would 404 (or worse, match an unrelated recording by title).
-        enqueueAll(songs.filter { it.spotifyTrackId.isNotBlank() && !isEpisodeKey(it.spotifyTrackId) }.map { Request.of(it).copy(quality = q) })
+        val valid = songs.filter { it.spotifyTrackId.isNotBlank() && !isEpisodeKey(it.spotifyTrackId) }
+        val filtered = if (skipLocalMatches) {
+            val (localHits, missing) = valid.partition { com.music.spotui.data.local.LocalLibraryBridge.localMatch(it) != null }
+            if (localHits.isNotEmpty() && !auto) {
+                scope.launch(Dispatchers.Main) {
+                    val msg = if (missing.isEmpty()) {
+                        Graph.app.getString(app.myspoti.engine.R.string.local_offline_skipped_all)
+                    } else {
+                        Graph.app.getString(app.myspoti.engine.R.string.local_offline_skipped_some, localHits.size)
+                    }
+                    android.widget.Toast.makeText(Graph.app, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            missing
+        } else valid
+        if (filtered.isEmpty()) return
+        enqueueAll(filtered.map { Request.of(it).copy(quality = q) })
     }
 
     private fun enqueueAll(list: List<Request>) {
@@ -326,14 +344,17 @@ object OfflineDownloader {
             currentCoroutineContext().ensureActive()
 
             val out: File
-            // Visible files: a readable name ("Artist - Title [trackId].flac") in the Download
-            // folder; private files keep the bare track id as their name, as before.
-            val public = OfflineStore.isPublicAudio
+            val customTreeUri = OfflineStore.activeCustomFolderUri(Graph.app)
+            val useCustomFolder = customTreeUri != null
+            // Visible files (or a custom user-selected SAF folder): a readable name
+            // ("Artist - Title [trackId].flac"); private files keep the bare track id.
+            val public = useCustomFolder || OfflineStore.isPublicAudio
             val ext = if (file.lossy != null) file.lossy
                 else if (quality == com.music.spotui.data.preferences.DownloadQuality.SMALL) "m4a" else "flac"
             val name = if (public) publicFileName(meta.title, meta.artist, r.trackId, ext) else "${r.trackId}.$ext"
-            out = File(OfflineStore.songAudioDir, name)
-            if (public) OfflineStore.songAudioDir.mkdirs()
+            out = if (useCustomFolder) File(OfflineStore.tmpDir, "${r.trackId}.stage.$ext")
+                else File(OfflineStore.songAudioDir, name)
+            if (!useCustomFolder && public) OfflineStore.songAudioDir.mkdirs()
             if (file.lossy != null) {
                 // A small file as the source served it (M4A, MP3): kept as it is.
                 if (!moveFile(audioTmp, out)) throw IOException("could not move the file")
@@ -360,26 +381,46 @@ object OfflineDownloader {
                     httpGet(app.myspoti.host.android.Covers.large(meta.coverUrl), c); c
                 }.getOrNull()
                 // Standard metadata, lyrics, and the cover are embedded before encryption
-                // (private) or the MediaStore scan (public), so both see the final file.
-                embedMetadataLyricsAndCoverInFile(r, meta, out, ext, coverFile)
-                if (public) {
-                    // In plain in the Download folder: visible in the file manager, playable by
-                    // other apps. Announced to MediaStore so it shows up right away.
-                    android.media.MediaScannerConnection.scanFile(Graph.app, arrayOf(out.path), arrayOf(mimeForExt(ext)), null)
-                } else {
-                    // Kept encrypted: the file only plays in Myspoti, on this phone.
-                    runInterruptible(Dispatchers.IO) { OfflineCrypto.encryptInPlace(Graph.app, out) }
+                // (private), MediaStore scan (public), or copying to the user's chosen SAF folder.
+                embedMetadataLyricsAndCoverInFile(r, meta, out, ext, coverFile, isPublic = public)
+                val writtenTreeUri: String?
+                val finalBytes = out.length()
+                try {
+                    if (useCustomFolder) {
+                        val uri = OfflineStore.writeToCustomFolder(
+                            Graph.app,
+                            customTreeUri!!,
+                            name,
+                            mimeForExt(ext),
+                            out,
+                        ) ?: throw IOException("could not write to the selected download folder")
+                        writtenTreeUri = uri.toString()
+                    } else if (public) {
+                        writtenTreeUri = null
+                        // In plain in the Download folder: visible in the file manager, playable by
+                        // other apps. Announced to MediaStore so it shows up right away.
+                        android.media.MediaScannerConnection.scanFile(Graph.app, arrayOf(out.path), arrayOf(mimeForExt(ext)), null)
+                    } else {
+                        writtenTreeUri = null
+                        // Kept encrypted: the file only plays in Myspoti, on this phone.
+                        runInterruptible(Dispatchers.IO) { OfflineCrypto.encryptInPlace(Graph.app, out) }
+                    }
+                } finally {
+                    if (useCustomFolder) out.delete()
                 }
                 OfflineTrack(
                     trackId = r.trackId, title = meta.title, artist = meta.artist, album = meta.album,
                     albumId = meta.albumId, durationMs = meta.durationMs, coverUrl = meta.coverUrl,
-                    file = out.name, cover = coverFile?.name ?: "",
+                    file = name, cover = coverFile?.name ?: "",
                     source = if (quality == com.music.spotui.data.preferences.DownloadQuality.SMALL && file.lossy == null)
                         "${providerWithoutQuality(file.providerName)} AAC ${AacTranscoder.BITRATE / 1000} kbit/s" else file.provider,
                     verified = file.isrcMatched,
-                    bytes = out.length(), addedAt = System.currentTimeMillis(), providerId = file.extensionId,
+                    bytes = if (useCustomFolder) finalBytes else out.length(),
+                    addedAt = System.currentTimeMillis(), providerId = file.extensionId,
                     extensionQuality = com.music.spotui.extensions.Extensions.qualityLine(file.extensionId, app.myspoti.extensions.SettingSection.DOWNLOADS),
                     public = public,
+                    treeUri = writtenTreeUri,
+                    artistIds = meta.artistIds,
                 )
             }
         } finally {
@@ -395,7 +436,14 @@ object OfflineDownloader {
      * The lyrics lookup is shared with [LyricsApi.keepForOffline], which runs
      * right after and finds it in the cache.
      */
-    private suspend fun embedMetadataLyricsAndCoverInFile(r: Request, meta: Meta, file: File, ext: String, coverFile: File?) {
+    private suspend fun embedMetadataLyricsAndCoverInFile(
+        r: Request,
+        meta: Meta,
+        file: File,
+        ext: String,
+        coverFile: File?,
+        isPublic: Boolean = OfflineStore.isPublicAudio,
+    ) {
         val cover = coverFile?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
         var lyrics: com.music.spotui.data.entity.Lyrics? = null
         if (com.music.spotui.data.preferences.LyricsOfflinePref.on) {
@@ -406,7 +454,7 @@ object OfflineDownloader {
             }?.takeIf { com.music.spotui.data.api.LyricsApi.keepable(it) }
         }
         val tags = LyricsEmbedder.TrackMetadata(meta.title, meta.artist, meta.album)
-        runCatching { LyricsEmbedder.embed(file, ext, lyrics, cover, OfflineStore.isPublicAudio, tags) }
+        runCatching { LyricsEmbedder.embed(file, ext, lyrics, cover, isPublic, tags) }
             .onSuccess { if (it) Log.i(TAG, "${meta.title}: metadata, lyrics and cover embedded in the file") }
             .onFailure { Log.w(TAG, "${meta.title}: metadata/lyrics/cover not embedded: ${it.message}") }
     }
@@ -581,6 +629,7 @@ object OfflineDownloader {
     private data class Meta(
         val title: String, val artist: String, val album: String, val albumId: String,
         val durationMs: Long, val coverUrl: String, val isrc: String?,
+        val artistIds: List<String> = emptyList(),
     )
 
     /** The request, completed by Spotify's track (ISRC, and anything the list lacked). */
@@ -590,6 +639,7 @@ object OfflineDownloader {
         val t = runCatching { api.catalog.track(uri) }.onFailure { Log.w(TAG, "${r.title}: Spotify track: $it") }.getOrNull()
         val isrc = runCatching { api.catalog.isrc(uri) }.onFailure { Log.w(TAG, "${r.title}: ISRC: $it") }.getOrNull()
         val cover = r.coverUrl.ifBlank { t?.album?.images?.maxByOrNull { it.width ?: 0 }?.url.orEmpty() }
+        val spotifyId = Regex("[A-Za-z0-9]{22}")
         return Meta(
             title = r.title.ifBlank { t?.name.orEmpty() },
             artist = r.artist.ifBlank { t?.artists?.joinToString(", ") { it.name }.orEmpty() },
@@ -598,6 +648,7 @@ object OfflineDownloader {
             durationMs = r.durationMs.takeIf { it > 0 } ?: t?.durationMs ?: 0L,
             coverUrl = cover,
             isrc = isrc?.let(::normalizeIsrc),
+            artistIds = t?.artists?.mapNotNull { it.uri.substringAfterLast(':').takeIf(spotifyId::matches) }.orEmpty(),
         ).also { if (it.title.isBlank() || it.artist.isBlank()) throw Unavailable("no track metadata") }
     }
 

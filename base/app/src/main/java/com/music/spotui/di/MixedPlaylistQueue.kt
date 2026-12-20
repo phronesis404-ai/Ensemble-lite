@@ -21,6 +21,15 @@ internal class MixedQueuePlan(
 
     fun current(): SongsModel? = entries.getOrNull(index)
 
+    fun peekNext(repeatMode: Int): SongsModel? {
+        if (entries.isEmpty()) return null
+        return when {
+            index + 1 < entries.size -> entries[index + 1]
+            repeatMode == 1 -> entries[0]
+            else -> null
+        }
+    }
+
     fun upcoming(): List<SongsModel> =
         if (index + 1 < entries.size) entries.subList(index + 1, entries.size) else emptyList()
 
@@ -119,6 +128,8 @@ object MixedPlaylistQueue {
 
     val active: Boolean get() = plan != null
 
+    fun peekNext(): SongsModel? = plan?.peekNext(SongPlayer.repeatMode.value)
+
     fun isMixed(tracks: List<SongsModel>): Boolean = MixedQueuePlan.isMixed(tracks)
 
     fun start(
@@ -157,6 +168,49 @@ object MixedPlaylistQueue {
         spotifyRunUris = emptySet()
         sawPlayingCurrentSpotify = false
         lastAdvancedKey = ""
+    }
+
+    /**
+     * Drops deleted device files (identified by [LocalFileMatch.key], e.g. `local:<uri>`) from the
+     * active mixed playlist plan. Returns `true` if the currently playing mixed entry was deleted
+     * and playback was already advanced or cleared here. Must be called on the main thread.
+     */
+    fun removeDeviceKeys(keys: Set<String>): Boolean {
+        if (keys.isEmpty()) return false
+        deviceFiles = deviceFiles - keys
+        val p = plan ?: return false
+        val oldCur = p.current()
+        val oldIndex = p.index
+        var removedBefore = 0
+        val kept = ArrayList<SongsModel>(p.entries.size)
+        p.entries.forEachIndexed { i, entry ->
+            if (entry.isDeviceFile && entry.url in keys) {
+                if (i < oldIndex) removedBefore++
+            } else {
+                kept += entry
+            }
+        }
+        if (kept.size == p.entries.size) return false
+        val curRemoved = oldCur != null && oldCur.isDeviceFile && oldCur.url in keys
+        if (kept.isEmpty()) {
+            plan = null
+            spotifyRunUris = emptySet()
+            sawPlayingCurrentSpotify = false
+            lastAdvancedKey = ""
+            if (curRemoved) LocalPlayer.stop()
+            SongPlayer.refreshQueueDisplay()
+            return curRemoved
+        }
+        val nextIndex = (oldIndex - removedBefore).coerceIn(0, kept.lastIndex)
+        val nextPlan = MixedQueuePlan(p.contextUri, p.contextName, kept, nextIndex)
+        plan = nextPlan
+        lastAdvancedKey = ""
+        if (curRemoved) {
+            playCurrent(nextPlan)
+            return true
+        }
+        SongPlayer.refreshQueueDisplay()
+        return false
     }
 
     fun toEngineQueue(): SongPlayer.EngineQueue? {
@@ -268,6 +322,7 @@ object MixedPlaylistQueue {
                 spotifyRunUris = emptySet()
                 sawPlayingCurrentSpotify = false
                 val localTrack = deviceFiles[entry.url]
+                    ?: entry.spotifyTrackId.takeIf { it.isNotBlank() }?.let(NextTrackPreloader::consumePreparedLocal)
                 if (localTrack == null) {
                     dispatching = false
                     if (!step(forward = true)) clear()

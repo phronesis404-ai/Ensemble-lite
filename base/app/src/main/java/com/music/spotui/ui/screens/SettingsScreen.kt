@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
@@ -272,6 +273,20 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.LocalFilesPref.shown,
                 onChecked = { com.music.spotui.data.preferences.LocalFilesPref.set(ctx, it) },
             )
+            OptionRow(
+                label = stringResource(R.string.settings_local_match_title),
+                detail = stringResource(R.string.settings_local_match_detail),
+                checked = com.music.spotui.data.local.LocalLibraryBridge.matchEnabled,
+                onChecked = { com.music.spotui.data.local.LocalLibraryBridge.setMatchEnabled(ctx, it) },
+            )
+            if (com.music.spotui.data.local.LocalLibraryBridge.matchEnabled) {
+                OptionRow(
+                    label = stringResource(R.string.settings_local_prefer_better_title),
+                    detail = stringResource(R.string.settings_local_prefer_better_detail),
+                    checked = com.music.spotui.data.local.LocalLibraryBridge.preferLocalWhenBetter,
+                    onChecked = { com.music.spotui.data.local.LocalLibraryBridge.setPreferLocalWhenBetter(ctx, it) },
+                )
+            }
             // Live Radio: adds the pinned Library row under Local Files (see com.music.spotui.radio).
             OptionRow(
                 label = stringResource(R.string.live_radio_settings_title),
@@ -402,9 +417,76 @@ fun SettingsScreen(navController: NavController) {
                     }
                 },
             )
+            // Custom download folder via Android's folder picker (works without "All files access").
+            var customFolderName by remember {
+                mutableStateOf(
+                    com.music.spotui.data.offline.OfflineStore.activeCustomFolderUri(ctx)?.let {
+                        com.music.spotui.data.preferences.downloadFolderName(ctx)
+                            ?: com.music.spotui.data.offline.OfflineStore.folderDisplayName(android.net.Uri.parse(it))
+                    },
+                )
+            }
+            val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+            ) { pickedUri ->
+                if (pickedUri != null) {
+                    val label = com.music.spotui.data.offline.OfflineStore.saveCustomFolder(ctx, pickedUri)
+                    if (label != null) {
+                        customFolderName = label
+                        android.widget.Toast.makeText(
+                            ctx,
+                            ctx.getString(R.string.settings_download_folder_saved, label),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    } else {
+                        android.widget.Toast.makeText(
+                            ctx,
+                            ctx.getString(R.string.settings_download_folder_failed),
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
+            val folderDetail = when {
+                customFolderName != null -> stringResource(R.string.settings_download_folder_custom, customFolderName!!)
+                publicDownloads && allFilesGranted -> stringResource(R.string.settings_download_folder_default_public)
+                else -> stringResource(R.string.settings_download_folder_default_private)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { folderPicker.launch(null) }
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_download_folder_title),
+                    color = AppText,
+                    fontSize = 16.sp,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = folderDetail,
+                    color = AppMuted,
+                    fontSize = 12.sp,
+                )
+                if (customFolderName != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.settings_download_folder_reset),
+                        color = com.music.spotui.ui.theme.AppAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable {
+                            com.music.spotui.data.offline.OfflineStore.clearCustomFolder(ctx)
+                            customFolderName = null
+                        },
+                    )
+                }
+            }
             // What the app keeps on the phone: the caches (emptied here) and the downloads.
             Section(R.string.settings_section_storage)
             StorageRows()
+            com.music.spotui.ui.components.BackupAndVoiceSettingsRows()
             if (com.music.spotui.data.offline.OfflineStore.tracks.isNotEmpty()) RemoveDownloadsRow()
             }
             if (tab == TAB_LOOK) {
@@ -485,17 +567,29 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.DynamicColorPref.on,
                 onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) },
             )
-            if (!com.music.spotui.data.preferences.DynamicColorPref.active) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
+            if (!com.music.spotui.data.preferences.DynamicColorPref.active ||
+                com.music.spotui.data.api.SupportReminder.accentOf(com.music.spotui.data.preferences.Look.CLASSIC).isAdaptive
+            ) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
             OptionRow(
                 label = stringResource(R.string.settings_system_font_title),
                 detail = stringResource(R.string.settings_system_font_detail),
                 checked = com.music.spotui.data.preferences.AppFontPref.system,
                 onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) },
             )
+            LookRow()
             OrientationRow()
             LanguageRow()
             }
             if (tab == TAB_SOURCES) {
+            ObsidianInAppSourceCard(
+                look = SourceLook.Classic,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            LocalFilesInAppSourceCard(
+                look = SourceLook.Classic,
+                onOpenLocalFiles = { navController.navigate(com.music.spotui.ui.navigation.Routes.LocalFiles.route) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             val anySource = com.music.spotui.extensions.Extensions.sources(app.myspoti.extensions.Action.AUDIO_SOURCE).isNotEmpty() ||
                 com.music.spotui.extensions.Extensions.sources(app.myspoti.extensions.Action.DOWNLOAD_SOURCE).isNotEmpty()
             if (!anySource) Text(stringResource(R.string.settings_sources_none), color = AppMuted, fontSize = 13.sp,
@@ -640,30 +734,97 @@ internal fun Section(title: Int) {
 @Composable
 private fun Divider() = HorizontalDivider(color = tone(0xFF2A2A2A), modifier = Modifier.padding(top = 8.dp))
 
+/** Classic or Immersive: the choice made in the onboarding, changeable here. */
+@Composable
+private fun LookRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val current = com.music.spotui.data.preferences.LookPref.look
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text(stringResource(R.string.settings_look_title), color = AppText, fontSize = 16.sp)
+        for (l in com.music.spotui.data.preferences.Look.entries) {
+            val classic = l == com.music.spotui.data.preferences.Look.CLASSIC
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+                    .semantics { role = Role.RadioButton }
+                    .clickable { com.music.spotui.data.preferences.LookPref.set(ctx, l) }
+                    .padding(vertical = 8.dp),
+            ) {
+                androidx.compose.material3.RadioButton(selected = current == l, onClick = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(if (classic) R.string.look_classic else R.string.look_immersive), color = AppText, fontSize = 15.sp)
+                    Text(stringResource(if (classic) R.string.look_classic_detail else R.string.look_immersive_detail), color = AppMuted, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
 /** The accent colour of one look, for everyone (the same palette the supporter sheet uses). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AccentRow(look: com.music.spotui.data.preferences.Look) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val current = com.music.spotui.data.api.SupportReminder.accentOf(look)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.supporter_accent), color = AppText, fontSize = 16.sp)
-        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 10.dp)) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
             for (a in com.music.spotui.data.api.SupportReminder.Accent.entries) {
-                val selected = com.music.spotui.data.api.SupportReminder.accentOf(look) == a
+                val selected = current == a
                 val name = stringResource(when (a) {
                     com.music.spotui.data.api.SupportReminder.Accent.GREEN -> R.string.color_green
                     com.music.spotui.data.api.SupportReminder.Accent.BLUE -> R.string.color_blue
                     com.music.spotui.data.api.SupportReminder.Accent.PURPLE -> R.string.color_purple
                     com.music.spotui.data.api.SupportReminder.Accent.PINK -> R.string.color_pink
                     com.music.spotui.data.api.SupportReminder.Accent.ORANGE -> R.string.color_orange
+                    com.music.spotui.data.api.SupportReminder.Accent.RED -> R.string.color_red
+                    com.music.spotui.data.api.SupportReminder.Accent.CORAL -> R.string.color_coral
+                    com.music.spotui.data.api.SupportReminder.Accent.AMBER -> R.string.color_amber
+                    com.music.spotui.data.api.SupportReminder.Accent.GOLD -> R.string.color_gold
+                    com.music.spotui.data.api.SupportReminder.Accent.TEAL -> R.string.color_teal
+                    com.music.spotui.data.api.SupportReminder.Accent.CYAN -> R.string.color_cyan
+                    com.music.spotui.data.api.SupportReminder.Accent.INDIGO -> R.string.color_indigo
+                    com.music.spotui.data.api.SupportReminder.Accent.ADAPTIVE -> R.string.color_adaptive
                 })
                 Box(
-                    Modifier.size(40.dp)
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(36.dp)
                         .semantics { contentDescription = name; role = Role.RadioButton }
-                        .clip(CircleShape).background(a.color)
+                        .clip(CircleShape)
+                        .then(
+                            if (a.isAdaptive) Modifier.background(com.music.spotui.ui.theme.adaptiveAccentBrush())
+                            else Modifier.background(a.color),
+                        )
                         .then(if (selected) Modifier.border(3.dp, AppText, CircleShape) else Modifier)
                         .clickable { com.music.spotui.data.api.SupportReminder.setAccent(ctx, look, a) },
-                )
+                ) {
+                    if (a.isAdaptive) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.28f)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                }
             }
+        }
+        if (current.isAdaptive) {
+            Text(
+                stringResource(R.string.color_adaptive_desc),
+                color = AppMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
@@ -1280,6 +1441,20 @@ private fun AboutRow() {
             }
         }
     }
+    OptionRow(
+        label = stringResource(R.string.settings_nightly_updates_title),
+        detail = stringResource(R.string.settings_nightly_updates_detail),
+        checked = com.music.spotui.data.preferences.NightlyUpdatesPref.on,
+        onChecked = { enabled ->
+            com.music.spotui.data.preferences.NightlyUpdatesPref.set(ctx, enabled)
+            android.widget.Toast.makeText(
+                ctx,
+                ctx.getString(if (enabled) R.string.settings_nightly_updates_enabled else R.string.settings_nightly_updates_disabled),
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+            scope.launch { check.run() }
+        },
+    )
 }
 
 /**
@@ -1290,7 +1465,7 @@ private fun AboutRow() {
 internal fun shareDiagnosticReport(context: android.content.Context, file: java.io.File) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_SUBJECT, "Ensemble C₀ diagnostic report")
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "Ensemble diagnostic report")
     }
     val uri = runCatching {
         androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -1300,7 +1475,7 @@ internal fun shareDiagnosticReport(context: android.content.Context, file: java.
         send.putExtra(android.content.Intent.EXTRA_STREAM, uri)
         send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     } else {
-        send.putExtra(android.content.Intent.EXTRA_TEXT, "Ensemble C₀ diagnostic report: ${file.absolutePath}")
+        send.putExtra(android.content.Intent.EXTRA_TEXT, "Ensemble diagnostic report: ${file.absolutePath}")
     }
     context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }

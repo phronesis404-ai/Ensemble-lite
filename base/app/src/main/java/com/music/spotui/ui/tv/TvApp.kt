@@ -262,6 +262,7 @@ private class TvKinds(val album: String, val playlist: String, val artist: Strin
         is HomeItem.Artist -> artist
         is HomeItem.Show -> show
         is HomeItem.Zeek -> ""
+        is HomeItem.YouRadio -> ""
     }
 }
 
@@ -276,6 +277,7 @@ private fun HomeItem.page(likedName: String): TvPage? = when (this) {
     is HomeItem.Artist -> if (id.isBlank()) null else TvPage.Artist(id, name)
     is HomeItem.Show -> if (id.isBlank() || isEpisode || !Features.PODCASTS) null else TvPage.Show(uri.ifBlank { id }, name)
     is HomeItem.Zeek -> null
+    is HomeItem.YouRadio -> null
 }
 
 private fun HomeItem.subtitleText(): String = when (this) {
@@ -284,6 +286,7 @@ private fun HomeItem.subtitleText(): String = when (this) {
     is HomeItem.Show -> subtitle
     is HomeItem.Artist -> ""
     is HomeItem.Zeek -> ""
+    is HomeItem.YouRadio -> ""
 }
 
 /** Liked Songs, then the playlists and albums of Your Library (a folder opens its own list of them). */

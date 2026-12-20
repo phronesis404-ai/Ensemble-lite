@@ -753,42 +753,83 @@ private fun ShimmerText(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CircleGlyph(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     active: Boolean = false,
+    busy: Boolean = false,
+    prominent: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val playerTint = LocalPlayerTint.current
+    val strongActive = active && prominent
     val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.40f else 0.24f,
+        targetValue = when {
+            strongActive -> 0.88f
+            active -> 0.40f
+            else -> 0.24f
+        },
         label = "glyphDisc",
     )
+    val contentTint = if (strongActive) {
+        com.music.spotui.ui.theme.onAccentColor(playerTint)
+    } else {
+        playerTint
+    }
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            enabled = !busy,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = {
+                Haptics.click()
+                onClick()
+            },
+            onLongClick = {
+                Haptics.click()
+                onLongClick()
+            },
+        )
+    } else {
+        Modifier.clickable(
+            enabled = !busy,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) {
+            Haptics.click()
+            onClick()
+        }
+    }
     Box(
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(LocalPlayerTint.current.copy(alpha = discAlpha))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                Haptics.click()
-                onClick()
-            },
+            .background(playerTint.copy(alpha = discAlpha))
+            .then(clickModifier),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(
-            targetState = icon,
-            animationSpec = tween(durationMillis = 180),
-            label = "playerMenuGlyph",
-        ) { glyph ->
-            Icon(
-                imageVector = glyph,
-                contentDescription = contentDescription,
-                tint = LocalPlayerTint.current,
-                modifier = Modifier.size(19.dp),
+        if (busy) {
+            androidx.compose.material3.CircularProgressIndicator(
+                color = contentTint,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(16.dp),
             )
+        } else {
+            Crossfade(
+                targetState = icon,
+                animationSpec = tween(durationMillis = 180),
+                label = "playerMenuGlyph",
+            ) { glyph ->
+                Icon(
+                    imageVector = glyph,
+                    contentDescription = contentDescription,
+                    tint = contentTint,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
         }
     }
 }

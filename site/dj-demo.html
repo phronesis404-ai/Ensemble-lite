@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090C">
+  <title>Zeek DJ — Current vs. Proposed UI Demo · Ensemble</title>
+  <meta name="description" content="Interactive side-by-side web replica comparing the current Zeek DJ screen in Ensemble against a proposed redesign.">
+  <link rel="icon" type="image/svg+xml" href="assets/ensemble-mark.svg">
+  <link rel="preload" href="assets/fonts/manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/inter.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="dj-demo.css">
+</head>
+<body>
+  <header class="demo-header">
+    <div class="wrap header-row">
+      <a class="back-brand" href="index.html" aria-label="Back to Ensemble overview">
+        <svg class="back-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <img class="zk-mini" src="assets/images/zeek-dj-logo.jpg" width="24" height="24" alt="">
+        <span>Ensemble <em>/ Zeek DJ Demo</em></span>
+      </a>
+
+      <div class="view-tabs" role="tablist" aria-label="Comparison view">
+        <button class="view-tab is-active" type="button" role="tab" aria-selected="true" data-view="compare">Side-by-side</button>
+        <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="now">Now only</button>
+        <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="proposed">Proposed only</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main-content">
+    <section class="intro-bar">
+      <div>
+        <p class="eyebrow">Interactive UI Comparison · Source: <code>ZeekScreen.kt</code></p>
+        <h1>How Zeek DJ looks now — and how it could flow better.</h1>
+        <p class="intro-copy">The left phone reproduces the exact layout, colors, and copy of today’s <code>ZeekScreen.kt</code>. The right phone keeps Ensemble’s obsidian identity and existing data/composables, fixing the buried controls, missing feedback state, and unused voice/vibe components.</p>
+      </div>
+
+      <div class="control-strip" aria-label="Synchronized demo controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">DJ Mode</span>
+          <div class="seg" role="group" aria-label="Toggle DJ Mode">
+            <button class="seg-btn is-active" type="button" data-dj-toggle="on">On</button>
+            <button class="seg-btn" type="button" data-dj-toggle="off">Off</button>
+          </div>
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">Session state</span>
+          <div class="seg" role="group" aria-label="Toggle session state">
+            <button class="seg-btn is-active" type="button" data-state-toggle="playing">Playing</button>
+            <button class="seg-btn" type="button" data-state-toggle="loading">Loading</button>
+            <button class="seg-btn" type="button" data-state-toggle="empty">Empty</button>
+          </div>
+        </div>
+        <label class="toggle-chip">
+          <input type="checkbox" checked data-annotations-toggle>
+          <span>Callouts</span>
+        </label>
+      </div>
+    </section>
+
+    <p class="data-notice">Demo session uses placeholder track labels and procedural cover art for UI comparison only. Live tracks, radio seeds, and BPM metadata come from your Spotify session on device.</p>
+
+    <!-- Dual Phone Stage -->
+    <section class="stage" data-stage="compare" aria-label="Phone mockups comparison">
+
+      <!-- ============ PHONE 1: CURRENT ("NOW") ============ -->
+      <article class="phone-column" data-col="now">
+        <div class="col-meta">
+          <div class="col-title-row">
+            <span class="badge badge-now">Now</span>
+            <h2>Current <code>ZeekScreen.kt</code></h2>
+          </div>
+          <p class="col-sub">Scroll inside the phone — notice <strong>Vibe</strong> and <strong>Start / Turn Off DJ Mode</strong> are buried below the 8-track queue.</p>
+        </div>
+
+        <div class="phone-frame" aria-label="Current Zeek DJ screen replica">
+          <div class="status-bar" aria-hidden="true">
+            <span>9:41</span>
+            <span class="status-pill"></span>
+            <span class="status-icons">5G · 88%</span>
+          </div>
+
+          <div class="phone-screen now-screen">
+            <!-- Top App Bar -->
+            <div class="now-topbar">
+              <button class="app-icon-btn" type="button" aria-label="Back (demo)" data-toast="Pop back stack">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              </button>
+              <div class="now-brand">
+                <img class="zk-logo-now" src="assets/images/zeek-dj-logo.jpg" width="34" height="34" alt="Zeek DJ logo">
+                <span>Zeek</span>
+              </div>
+              <span class="now-spacer" aria-hidden="true"></span>
+              <span class="pin pin-right" data-pin="1" title="No voice button, live status, or handoff indicator">1</span>
+            </div>
+
+            <!-- Scrollable LazyColumn -->
+            <div class="now-scroll" data-now-scroll>
+              <!-- Playing Song -->
+              <div class="now-section">
+                <div class="now-playing-heading">
+                  <span>PLAYING SONG</span>
+                  <span class="pin pin-inline" data-pin="2" title="Duplicate PLAYING SONG + NOW PLAYING labels">2</span>
+                </div>
+                <div class="now-playing-card" data-now-playing-card>
+                  <div class="now-art" data-now-art></div>
+                  <div class="now-meta">
+                    <span class="now-eyebrow">NOW PLAYING</span>
+                    <strong class="now-track-title" data-now-title>Midnight Transit</strong>
+                    <span class="now-track-artist" data-now-artist>Nadia K. · Demo</span>
+                    <span class="now-track-album" data-now-album>Late Frequency</span>
+                    <div class="now-bpm-row">
+                      <span data-now-bpm>BPM unavailable for this stream</span>
+                      <span class="now-playing-tag" data-now-playtag>PLAYING</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Flat Session Controls -->
+              <div class="now-controls-wrap">
+                <span class="pin pin-corner" data-pin="3" title="Flat controls with no active vote state and disabled look when DJ is off">3</span>
+                <div class="now-controls">
+                  <button class="now-ctrl-btn" type="button" data-now-like>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2v12zM22 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 6.59 7.59C6.22 7.95 6 8.45 6 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+                    <span>Like</span>
+                  </button>
+                  <button class="now-ctrl-btn now-ctrl-mix" type="button" data-now-mix>
+                    <span class="now-mix-icons">
+                      <img src="assets/images/zeek-dj-logo.jpg" width="24" height="24" alt="">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                    </span>
+                    <span>Mix It Up</span>
+                  </button>
+                  <button class="now-ctrl-btn" type="button" data-now-dislike>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L10.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+                    <span>Dislike</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Upcoming heading -->
+              <div class="now-up-head">
+                <strong>UPCOMING SONGS</strong>
+                <span data-now-count>8 songs</span>
+                <span class="pin pin-inline" data-pin="4" title="Plain rows only show number, title, and artist">4</span>
+              </div>
+
+              <div class="now-up-list" data-now-list></div>
+
+              <!-- Buried Vibe Button -->
+              <div class="now-vibe-wrap">
+                <button class="now-vibe-btn" type="button" data-open-now-dialog>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="3" height="10" rx="1"/><rect x="8.5" y="4" width="3" height="16" rx="1"/><rect x="14" y="8" width="3" height="12" rx="1"/><rect x="19.5" y="12" width="3" height="8" rx="1"/></svg>
+                  <span data-now-vibe-label>Vibe · Chill</span>
+                </button>
+                <span class="pin pin-inline" data-pin="5" title="Vibe picker is buried below the queue and opens a generic RadioButton dialog">5</span>
+              </div>
+
+              <!-- Buried DJ Mode CTA -->
+              <div class="now-cta-wrap">
+                <span class="pin pin-corner" data-pin="6" title="Start / Turn Off DJ Mode sits at the very bottom of the scroll view">6</span>
+                <div class="now-loading-box" hidden data-now-loading>
+                  <span>Zeek is finding tracks for this vibe…</span>
+                  <div class="linear-prog"><span></span></div>
+                </div>
+                <p class="now-empty-msg" hidden data-now-empty>Start playing a track, choose a vibe, then let Zeek build the session.</p>
+                <button class="now-mode-btn is-active" type="button" data-now-dj-btn>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" data-now-dj-icon><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+                  <span data-now-dj-label>Turn Off DJ Mode</span>
+                </button>
+                <p class="now-caption" data-now-caption>Zeek is selecting the next songs in your queue.</p>
+              </div>
+            </div>
+
+            <!-- Simulated persistent mini-player overlap area -->
+            <div class="now-miniplayer-ghost" aria-hidden="true">
+              <div class="ghost-dot"></div>
+              <div class="ghost-lines"><strong>Mini player</strong><span>Covers bottom 148dp tail</span></div>
+              <div class="ghost-play"></div>
+            </div>
+
+            <!-- AlertDialog for Vibe Picker (Current behavior) -->
+            <div class="now-dialog-backdrop" hidden data-now-dialog>
+              <div class="now-dialog" role="dialog" aria-modal="true" aria-label="Choose your vibe">
+                <h3>Choose your vibe</h3>
+                <p>Zeek keeps this direction for the session. Mix It Up only finds fresh candidates within it.</p>
+                <div class="now-radio-list" data-now-radios></div>
+                <div class="now-dialog-actions">
+                  <button type="button" data-close-now-dialog>Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- ============ PHONE 2: PROPOSED ("BETTER") ============ -->
+      <article class="phone-column" data-col="proposed">
+        <div class="col-meta">
+          <div class="col-title-row">
+            <span class="badge badge-better">Proposed</span>
+            <h2>Flow-first Zeek DJ</h2>
+          </div>
+          <p class="col-sub">Vibe chips, energy arc, voice sheet, vote feedback, and DJ toggle stay <strong>immediately reachable</strong> without scrolling past 8 songs.</p>
+        </div>
+
+        <div class="phone-frame phone-frame-better" aria-label="Proposed improved Zeek DJ screen demo">
+          <div class="status-bar" aria-hidden="true">
+            <span>9:41</span>
+            <span class="status-pill"></span>
+            <span class="status-icons">5G · 88%</span>
+          </div>
+
+          <div class="phone-screen pro-screen">
+            <div class="pro-ambient" aria-hidden="true"></div>
+
+            <!-- Purposeful Top Bar -->
+            <div class="pro-topbar">
+              <button class="app-icon-btn" type="button" aria-label="Back (demo)" data-toast="Pop back stack">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              </button>
+              <div class="pro-brand">
+                <img class="zk-logo-pro" src="assets/images/zeek-dj-logo.jpg" width="26" height="26" alt="Zeek DJ logo">
+                <span>Zeek</span>
+                <span class="live-chip is-live" data-pro-status><i></i> Live</span>
+              </div>
+              <button class="pro-voice-btn" type="button" aria-label="Open Zeek voice settings" data-open-voice title="Zeek's voice (reuses ZeekVoiceDialog)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3"/></svg>
+              </button>
+              <span class="pin pin-right pin-better" data-pin="1" title="Live/Standby status + wired ZeekVoiceDialog button">1</span>
+            </div>
+
+            <!-- Scrollable Content -->
+            <div class="pro-scroll">
+              <!-- Unified Now Playing Hero Card -->
+              <div class="pro-hero-card">
+                <span class="pin pin-corner pin-better" data-pin="2" title="Single header, progress bar, BPM chip, and inline vote pills">2</span>
+                <div class="pro-hero-top">
+                  <div class="pro-art" data-pro-art></div>
+                  <div class="pro-hero-meta">
+                    <div class="pro-tag-row">
+                      <span class="pro-now-label">NOW PLAYING</span>
+                      <span class="pro-handoff-chip">Spotify handoff</span>
+                    </div>
+                    <strong class="pro-track-title" data-pro-title>Midnight Transit</strong>
+                    <span class="pro-track-artist" data-pro-artist>Nadia K. · Demo</span>
+                    <div class="pro-spec-row">
+                      <span class="pro-bpm-pill" data-pro-bpm>BPM unavailable</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="pro-progress" aria-hidden="true">
+                  <div class="pro-prog-track"><span data-pro-prog style="width:42%"></span></div>
+                  <div class="pro-prog-times"><span>1:28</span><span>3:29</span></div>
+                </div>
+                <div class="pro-vote-row">
+                  <span class="pin pin-inline pin-better" data-pin="3" title="Clear active liked/disliked state that steers local preferences">3</span>
+                  <button class="pro-vote-btn" type="button" data-pro-like>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 10v11H4V10h3Zm4 11h6.8a2 2 0 0 0 1.96-1.6l1.1-5.5A2 2 0 0 0 18.9 11H15l.7-4.1A2 2 0 0 0 13.73 4.5L11 10v11Z"/></svg>
+                    <span data-pro-like-label>More like this</span>
+                  </button>
+                  <button class="pro-vote-btn" type="button" data-pro-dislike>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M17 14V3h3v11h-3ZM13 3H6.2a2 2 0 0 0-1.96 1.6l-1.1 5.5A2 2 0 0 0 5.1 13H9l-.7 4.1a2 2 0 0 0 1.97 2.4L13 14V3Z"/></svg>
+                    <span data-pro-dislike-label>Less like this</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 1-Tap Vibe Chips + Energy Arc (Above the Fold!) -->
+              <div class="pro-vibe-panel">
+                <div class="pro-vibe-head">
+                  <div>
+                    <strong>Vibe</strong>
+                    <span data-pro-vibe-meta>88 BPM · Easy pace</span>
+                  </div>
+                  <span class="pin pin-inline pin-better" data-pin="5" title="Replaces the buried modal with 1-tap mood chips + real DjVibe energy curve">5</span>
+                </div>
+                <div class="pro-chips" role="radiogroup" aria-label="Zeek mood selector" data-pro-chips></div>
+                <div class="pro-arc-box">
+                  <svg class="pro-arc-svg" viewBox="0 0 320 46" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="proArcFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#FF7894" stop-opacity="0.34"/>
+                        <stop offset="100%" stop-color="#FF7894" stop-opacity="0.02"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="" fill="url(#proArcFill)" data-pro-arc-area/>
+                    <path d="" fill="none" stroke="#FF7894" stroke-width="2.1" stroke-linecap="round" data-pro-arc-line/>
+                    <g data-pro-arc-dots></g>
+                  </svg>
+                  <div class="pro-arc-caption">
+                    <span>Now</span>
+                    <span data-pro-arc-label>Smooth energy target across next 8 slots</span>
+                    <span>+8</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Loading / Empty feedback banner -->
+              <div class="pro-banner" hidden data-pro-loading>
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Finding fresh tracks for this vibe…</span>
+              </div>
+              <div class="pro-banner pro-banner-muted" hidden data-pro-empty>
+                <span>Play any Spotify track to unlock Zeek’s live 8-track queue.</span>
+              </div>
+
+              <!-- Queue Section -->
+              <div class="pro-queue-head">
+                <div class="pro-queue-title">
+                  <strong>Up next</strong>
+                  <span data-pro-count>8 tracks</span>
+                </div>
+                <span class="pin pin-inline pin-better" data-pin="4" title="Match reason, energy bar, and quick actions on every row">4</span>
+              </div>
+
+              <div class="pro-queue-list" data-pro-list></div>
+
+              <p class="pro-automix-note">Spotify picks use normal handoff. Local &amp; extension audio can AutoMix when enabled in Settings.</p>
+            </div>
+
+            <!-- Pinned Bottom DJ Dock (Always reachable!) -->
+            <div class="pro-dock">
+              <span class="pin pin-corner pin-better" data-pin="6" title="Pinned Mix It Up + Start/Stop DJ dock always within thumb reach">6</span>
+              <button class="pro-dock-mix" type="button" data-pro-mix aria-label="Mix it up">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                <span>Mix it up</span>
+              </button>
+              <button class="pro-dock-dj is-active" type="button" data-pro-dj-btn>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" data-pro-dj-icon><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg>
+                <span data-pro-dj-label>Stop DJ</span>
+              </button>
+            </div>
+
+            <!-- Inline Zeek's Voice Sheet (reuses unused ZeekVoiceDialog!) -->
+            <div class="pro-sheet-backdrop" hidden data-voice-sheet>
+              <div class="pro-sheet" role="dialog" aria-modal="true" aria-label="Zeek voice settings">
+                <div class="sheet-handle"></div>
+                <div class="sheet-head">
+                  <div>
+                    <h3>Zeek’s voice</h3>
+                    <p>Uses Android’s offline device voices. Demo preview only.</p>
+                  </div>
+                  <button class="app-icon-btn" type="button" data-close-voice aria-label="Close voice settings">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+                <div class="voice-options">
+                  <button class="voice-opt is-active" type="button" data-voice-opt>
+                    <span><strong>English (US)</strong><small>Installed · offline</small></span>
+                    <span class="voice-check">●</span>
+                  </button>
+                  <button class="voice-opt" type="button" data-voice-opt>
+                    <span><strong>English (UK)</strong><small>Installed · offline</small></span>
+                    <span class="voice-check">○</span>
+                  </button>
+                </div>
+                <label class="pace-row">
+                  <span>Speech pace <strong data-pace-val>1.00×</strong></span>
+                  <input type="range" min="0.75" max="1.25" step="0.05" value="1" data-pace-slider>
+                </label>
+                <button class="sheet-cta" type="button" data-toast="Would speak preview line via Android TTS">Hear Zeek</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Concrete Source-Backed Breakdown -->
+    <section class="audit-section" aria-labelledby="audit-heading">
+      <div class="audit-head">
+        <div>
+          <p class="eyebrow">Code-backed UX audit</p>
+          <h2 id="audit-heading">6 specific upgrades — mostly using code already in the repo.</h2>
+        </div>
+      </div>
+
+      <div class="audit-grid">
+        <article class="audit-card">
+          <span class="audit-num">1</span>
+          <h3>Surface live status &amp; wire <code>ZeekVoiceDialog</code></h3>
+          <p><strong>Now:</strong> Right side of the top bar is an empty <code>48dp</code> spacer (<code>ZeekScreen.kt:146</code>), and <code>ZeekVoiceDialog</code> (L523) is defined in the file but never opened.</p>
+          <p class="fix"><strong>Better:</strong> Add a compact <code>Live / Standby</code> chip and a mic button opening the voice sheet directly.</p>
+        </article>
+
+        <article class="audit-card">
+          <span class="audit-num">2</span>
+          <h3>Merge duplicate headers &amp; show track progress</h3>
+          <p><strong>Now:</strong> Shows <code>PLAYING SONG</code> outside and <code>NOW PLAYING</code> inside <code>NowPlayingCard</code> (L157, L399), with no playback progress bar or handoff clarity.</p>
+          <p class="fix"><strong>Better:</strong> Single clean eyebrow, subtle ambient artwork tint, inline progress bar, and an honest <code>Spotify handoff</code> chip.</p>
+        </article>
+
+        <article class="audit-card">
+          <span class="audit-num">3</span>
+          <h3>Give Like / Dislike real visual feedback</h3>
+          <p><strong>Now:</strong> <code>SessionControl</code> buttons (L163–196) are flat text/icons with no active vote tint, and awkwardly combine the <code>ZK</code> logo + shuffle icon.</p>
+          <p class="fix"><strong>Better:</strong> Crisp pill toggles showing active <code>Liked</code> / <code>Disliked</code> state so users feel their local bias steer the set.</p>
+        </article>
+
+        <article class="audit-card">
+          <span class="audit-num">4</span>
+          <h3>Make upcoming queue rows informative</h3>
+          <p><strong>Now:</strong> <code>UpcomingTrackRow</code> (L266) only shows index, art, title, and artist — tapping skips immediately with no hint why Zeek picked it.</p>
+          <p class="fix"><strong>Better:</strong> Surface reason tags (from existing <code>RecommendationCard</code>, L423), tiny energy bars aligned to the curve, and quick skip/like actions.</p>
+        </article>
+
+        <article class="audit-card">
+          <span class="audit-num">5</span>
+          <h3>Promote Vibe chips + curve above the fold</h3>
+          <p><strong>Now:</strong> A plain <code>TextButton</code> sits <em>below</em> all 8 tracks (L212) and opens a generic <code>RadioButton</code> dialog; the rich <code>VibeSelector</code> (L329) goes unused.</p>
+          <p class="fix"><strong>Better:</strong> Put 1-tap mood chips with subtitle hints and a compact <code>DjVibe</code> smoothstep energy arc right under Now Playing.</p>
+        </article>
+
+        <article class="audit-card">
+          <span class="audit-num">6</span>
+          <h3>Pin Start / Stop DJ &amp; Mix It Up</h3>
+          <p><strong>Now:</strong> The primary <code>Start DJ Mode</code> / <code>Turn Off DJ Mode</code> button sits at the very bottom of the <code>LazyColumn</code> (L238), clearing a <code>148dp</code> mini-player inset.</p>
+          <p class="fix"><strong>Better:</strong> A slim pinned bottom dock keeps both <code>Mix it up</code> and <code>Start / Stop DJ</code> always one thumb away.</p>
+        </article>
+      </div>
+
+      <p class="audit-note">Zero backend or Spotify API changes are needed for these layout upgrades — <code>VibeSelector</code>, <code>ZeekVoiceDialog</code>, <code>RecommendationCard</code> reasons, and <code>zeek_automix_*</code> strings already live inside the repository.</p>
+    </section>
+  </main>
+
+  <div class="toast" role="status" aria-live="polite" hidden data-toast-el></div>
+
+  <script src="dj-demo.js" defer></script>
+</body>
+</html>

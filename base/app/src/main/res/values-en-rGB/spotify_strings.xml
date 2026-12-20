@@ -100,7 +100,7 @@
     <string name="library_search_text_hint" formatted="false">Search Your Library</string>
     <string name="account_title" formatted="false">Account</string>
     <string name="song_dna_search_chip_followed_artists" formatted="false">Followed artists</string>
-    <string name="local_files_title" formatted="false">Local Files</string>
+    <string name="local_files_title" formatted="false">Offline</string>
     <string name="local_files_empty_section_title" formatted="false">Add your own audio files to Your Library</string>
     <string name="local_files_empty_section_subtitle" formatted="false">Got a song or personal podcast that’s not on Spotify?</string>
     <string name="local_files_empty_section_no_files_title" formatted="false">Your audio files will appear here</string>

@@ -28,6 +28,20 @@ class OfflineIndexTest {
         assertFalse(old.toJson().has("providerId"))
     }
 
+    @Test fun customFolderTreeUriIsKeptAndOlderEntriesHaveNone() {
+        val old = OfflineTrack.fromJson(entry("a"))
+        assertEquals(null, old.treeUri)
+        assertFalse(old.toJson().has("treeUri"))
+        val uri = "content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Fsong.flac"
+        val kept = OfflineTrack.fromJson(old.copy(public = true, treeUri = uri).toJson())
+        assertEquals(uri, kept.treeUri)
+        assertTrue(kept.public)
+        val root = folder(JSONArray().put(kept.toJson()).toString())
+        OfflineStore.load(root)
+        assertEquals(setOf("a"), OfflineStore.tracks.keys.toSet())
+        root.deleteRecursively()
+    }
+
     @Test fun truncatedIndexKeepsEveryFile() {
         val root = folder("[{\"id\":\"a\",\"file\":\"a.m4a\"", "a", "b")
         OfflineStore.load(root)

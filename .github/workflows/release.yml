@@ -1,0 +1,237 @@
+name: Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: base
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Check release trigger and tag
+        id: check
+        working-directory: .
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            tag="$INPUT_TAG"
+          elif [[ "${{ github.event_name }}" == "pull_request" && "${{ github.event.pull_request.head.repo.full_name }}" == "${{ github.repository }}" ]]; then
+            msg=$(git log -1 --pretty=%B)
+            if [[ "$msg" =~ \[release:(v[0-9]+\.[0-9]+\.[0-9]+)\] ]]; then
+              tag="${BASH_REMATCH[1]}"
+            fi
+          fi
+          if [[ -n "$tag" ]]; then
+            python3 tools/check_tag.py "$tag"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.0 build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare signing mode
+        env:
+          SINGLE_KEYSTORE: ${{ secrets.ENSEMBLE_KEYSTORE_BASE64 }}
+          SINGLE_STORE_PASSWORD: ${{ secrets.ENSEMBLE_KEYSTORE_PASSWORD }}
+          SINGLE_ALIAS: ${{ secrets.ENSEMBLE_KEY_ALIAS }}
+          SINGLE_KEY_PASSWORD: ${{ secrets.ENSEMBLE_KEY_PASSWORD }}
+          DEBUG_KEYSTORE: ${{ secrets.ENSEMBLE21_DEBUG_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE: ${{ secrets.ENSEMBLE21_RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_PASSWORD: ${{ secrets.ENSEMBLE21_RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_ALIAS: ${{ secrets.ENSEMBLE21_RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ENSEMBLE21_RELEASE_KEY_PASSWORD }}
+          SIGNING_LINEAGE: ${{ secrets.ENSEMBLE21_SIGNING_LINEAGE_BASE64 }}
+        run: |
+          set -euo pipefail
+          write_props() {
+            python3 - "$@" <<'PY'
+          import os, sys
+          def esc(val):
+              return val.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+          pairs = [
+              ("storeFile", "release.keystore"),
+              ("storePassword", os.environ["KS_STORE_PASS"]),
+              ("keyAlias", os.environ["KS_ALIAS"]),
+              ("keyPassword", os.environ["KS_KEY_PASS"]),
+          ]
+          if sys.argv[1] == "lineage":
+              pairs.append(("lineageFile", "lineage.bin"))
+          with open("keystore/keystore.properties", "w", encoding="utf-8") as f:
+              for k, v in pairs:
+                  f.write(f"{k}={esc(v)}\n")
+          PY
+          }
+          if [[ -n "$SINGLE_KEYSTORE" && -n "$SINGLE_STORE_PASSWORD" && -n "$SINGLE_ALIAS" && -n "$SINGLE_KEY_PASSWORD" ]]; then
+            mkdir -p keystore
+            printf '%s' "$SINGLE_KEYSTORE" | tr -d '\r\n ' | base64 --decode > keystore/release.keystore
+            KS_STORE_PASS="$SINGLE_STORE_PASSWORD" KS_ALIAS="$SINGLE_ALIAS" KS_KEY_PASS="$SINGLE_KEY_PASSWORD" write_props single
+            chmod 600 keystore/*
+            echo "SIGN_MODE=release" >> "$GITHUB_ENV"
+            echo "Using ENSEMBLE_KEYSTORE_* persistent release signing secrets."
+          elif [[ -n "$DEBUG_KEYSTORE" && -n "$RELEASE_KEYSTORE" && -n "$RELEASE_PASSWORD" && -n "$RELEASE_ALIAS" && -n "$RELEASE_KEY_PASSWORD" && -n "$SIGNING_LINEAGE" ]]; then
+            mkdir -p keystore
+            printf '%s' "$DEBUG_KEYSTORE" | tr -d '\r\n ' | base64 --decode > keystore/debug.keystore
+            printf '%s' "$RELEASE_KEYSTORE" | tr -d '\r\n ' | base64 --decode > keystore/release.keystore
+            printf '%s' "$SIGNING_LINEAGE" | tr -d '\r\n ' | base64 --decode > keystore/lineage.bin
+            KS_STORE_PASS="$RELEASE_PASSWORD" KS_ALIAS="$RELEASE_ALIAS" KS_KEY_PASS="$RELEASE_KEY_PASSWORD" write_props lineage
+            chmod 600 keystore/*
+            echo "SIGN_MODE=release" >> "$GITHUB_ENV"
+            echo "Using ENSEMBLE21_* release signing secrets with lineage."
+          else
+            echo "SIGN_MODE=debug" >> "$GITHUB_ENV"
+            echo "::warning::ENSEMBLE_KEYSTORE_* (or legacy ENSEMBLE21_*) secrets are not configured; falling back to an ephemeral debug key (in-place auto-update across releases will NOT work)."
+          fi
+
+      - name: Build release APKs
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE="$((MAJOR * 100000 + MINOR * 1000 + PATCH))"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          if [[ "$SIGN_MODE" == "release" ]]; then
+            ./gradlew assembleRelease :app:collectApks \
+              -PappVersionName="$VERSION" \
+              -PappVersionCode="$VERSION_CODE" \
+              -PupdateRepo="$REPO"
+          else
+            ./gradlew :app:assembleDebug \
+              -PappVersionName="$VERSION" \
+              -PappVersionCode="$VERSION_CODE" \
+              -PupdateRepo="$REPO"
+          fi
+
+      - name: Package & verify APKs
+        run: |
+          set -euo pipefail
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          mkdir -p release-apks
+          if [[ "$SIGN_MODE" == "release" ]]; then
+            cp app/build/release-apks/*.apk release-apks/
+            for apk in release-apks/*.apk; do
+              "$apksigner" verify --verbose --print-certs "$apk"
+            done
+          else
+            copied=0
+            for abi_pair in "arm64-v8a:ARMv8" "armeabi-v7a:ARMv7" "universal:universal"; do
+              abi="${abi_pair%%:*}"
+              label="${abi_pair##*:}"
+              src="app/build/outputs/apk/debug/app-${abi}-debug.apk"
+              if [[ -f "$src" ]]; then
+                cp "$src" "release-apks/Ensemble-${VERSION}-${label}.apk"
+                copied=$((copied + 1))
+              fi
+            done
+            if ((copied == 0)); then
+              echo "No matching debug APKs found in app/build/outputs/apk/debug" >&2
+              exit 1
+            fi
+          fi
+          for apk in release-apks/*.apk; do
+            pkg=$("$aapt" dump badging "$apk" | grep -m1 '^package:')
+            echo "$apk: $pkg"
+            [[ "$pkg" == *"name='app.ensemble.dev'"* ]] || {
+              echo "Unexpected package ID in $apk; expected app.ensemble.dev" >&2
+              exit 1
+            }
+            [[ "$pkg" == *"versionName='${VERSION}'"* ]] || {
+              echo "Unexpected versionName in $apk; expected ${VERSION}" >&2
+              exit 1
+            }
+          done
+          ls -lh release-apks
+          (cd release-apks && sha256sum *.apk > SHA256SUMS.txt)
+          cat release-apks/SHA256SUMS.txt
+
+      - name: Prepare release notes
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 ../tools/release_notes.py \
+            --tag "$TAG" \
+            --repo "$REPO" \
+            --sha "$SHA" \
+            --version-code "$VERSION_CODE" \
+            --sign-mode "$SIGN_MODE" \
+            --channel stable \
+            --changelog ../CHANGELOG.md \
+            --out release-notes.md
+          cat release-notes.md
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --target "$SHA" \
+            --title "Ensemble $TAG" \
+            --notes-file release-notes.md \
+            --latest \
+            release-apks/*
+          echo "Published: https://github.com/${REPO}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ensemble-release-apks
+          path: base/release-apks/*
+          retention-days: 14

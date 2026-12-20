@@ -23,10 +23,14 @@ val automixLab = findProperty("automixLab") != null
 val RELEASE_ABIS = listOf("arm64-v8a", "armeabi-v7a")
 val ABI_NAMES = mapOf("arm64-v8a" to "ARMv8", "armeabi-v7a" to "ARMv7")
 /**
- * Prefix for published APK assets. The update checker matches this exact prefix and channel suffix.
+ * The first word of a release's APK names (UpdateChecker reads it from BuildConfig.APK_NAME). It
+ * follows the app id: Myspoti's own releases (app.myspoti, app.myspoti.stable) are "Myspoti-...",
+ * so their update check, which installs only its own package, opens the release page for these
+ * instead of trying an APK it cannot install over itself.
  */
 val APK_NAME = "Ensemble-C0"
-val projectUrl = "https://github.com/phronesis404-ai/Ensemble-lite"
+val updateRepo = (findProperty("updateRepo") as String?) ?: "phronesis404-ai/Ensemble"
+val projectUrl = "https://github.com/$updateRepo"
 
 android {
     testOptions {
@@ -38,21 +42,24 @@ android {
     namespace = "app.myspoti.engine"
     compileSdk = 37
 
-    // Nightly builds stay in the prerelease channel. Local builds default to a numbered nightly name.
-    val version = (findProperty("appVersionName") as String?) ?: "1.2.4-nightly.local"
-    // "-beta" as in UpdateChecker.isBeta, one predicate for the app id, the label and the log stripping.
+    // Two channels that install side by side: betas ("2.0.0-beta.3") stay "app.orpheon.beta",
+    // signed with the first key, as "Orpheon Beta"; releases are "app.orpheon",
+    // signed with their own key, as "Orpheon". (Provisional ids: the rename from Myspoti.)
+    // Local builds (no version given) are on the beta side, like the phone test builds.
+    val version = (findProperty("appVersionName") as String?) ?: "1.0.14"
+    // "-beta" / "-nightly" as in UpdateChecker.isBeta: one predicate for channel, label and log stripping.
     val beta = findProperty("appVersionName") == null || version.contains("-beta") || version.contains("-nightly")
     defaultConfig {
-        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemblelite.dev"
-        manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble C₀ Mix Lab" else "Ensemble C₀"
+        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemble.dev"
+        manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble Mix Lab" else "Ensemble"
         // The adb command line (com.music.spotui.cli): betas and debug builds only.
         manifestPlaceholders["cliEnabled"] = beta.toString()
         minSdk = 29
         targetSdk = 36
         // CI release builds pass the tag's version (-PappVersionName / -PappVersionCode).
-        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 102500
+        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 100014
         versionName = version
-        buildConfigField("String", "UPDATE_BASE_URL", "\"${if (automixLab) "" else "https://api.github.com/repos/phronesis404-ai/Ensemble-lite/releases"}\"")
+        buildConfigField("String", "UPDATE_BASE_URL", "\"${if (automixLab) "" else "https://api.github.com/repos/$updateRepo"}\"")
         buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")
         buildConfigField("String", "APK_NAME", "\"$APK_NAME\"")
         val badgeServerUrl = (findProperty("badgeServerUrl") as String?) ?: System.getenv("MYSPOTI_BADGE_SERVER_URL") ?: "https://gta.caruno.wtf:8788"
@@ -111,7 +118,7 @@ android {
     buildTypes {
         debug {
             // Installs next to the release apps (own data, own sign-in).
-            manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble C₀ Mix Lab" else "Ensemble C₀"
+            manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble Mix Lab" else "Ensemble dev"
             manifestPlaceholders["cliEnabled"] = "true"
         }
         release {
@@ -121,7 +128,7 @@ android {
             // -PoverDev: the optimised build under the dev app's id, to measure the speed of a
             // beta on the test phone without replacing the signed beta installed there.
             if (findProperty("overDev") != null && !automixLab) {
-                manifestPlaceholders["appLabel"] = "Ensemble C₀"
+                manifestPlaceholders["appLabel"] = "Ensemble dev"
             }
             // The Mix Lab stays drivable from the CLI in its optimised build, as in its debug one.
             if (automixLab) manifestPlaceholders["cliEnabled"] = "true"
@@ -174,6 +181,8 @@ dependencies {
     implementation(project(":catalog"))
     // Passing the setup to another of the user's devices by QR code, over the local network.
     implementation(project(":pass"))
+    // Zeek Voice Studio: online speech synthesis (Edge TTS & Éist), commentary policy.
+    implementation(project(":zeek-voice"))
     // The queue's drag and drop (Apache-2.0): the row carried stays in the list, auto-scroll at the edges.
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Jam: scan the invite QR code (Google code scanner, no camera permission).
@@ -253,14 +262,16 @@ dependencies {
 }
 /**
  * `./gradlew :app:collectApks` after assembleRelease: the APKs under clear names in
- * build/release-apks/: Ensemble-C0-<version>-ARMv8.apk, -ARMv7.apk, -universal.apk and -TV.apk.
- * Nightlies use Ensemble-C0-Nightly-<version>-...; beta builds use Spotifу-Beta-... .
+ * build/release-apks/: Orpheon-2.4.0-ARMv8.apk (64-bit phones, almost all of them),
+ * Orpheon-2.4.0-ARMv7.apk (32-bit), Orpheon-2.4.0-universal.apk (both) and Orpheon-2.4.0-TV.apk
+ * (Android TV: the universal APK, since many TVs run 32-bit apps on a 64-bit chip). Betas are
+ * Orpheon-Beta-..., the optimised dev builds Orpheon-dev-...
  */
 tasks.register("collectApks") {
     mustRunAfter("assembleRelease")
-    val version = (findProperty("appVersionName") as String?) ?: "1.2.4-nightly.local"
+    val version = (findProperty("appVersionName") as String?) ?: "1.0.14"
     val nightly = version.contains("-nightly")
-    val beta = version.contains("-beta") || nightly
+    val beta = version.contains("-beta")
     val app = when { findProperty("overDev") != null -> "$APK_NAME-dev"; nightly -> "$APK_NAME-Nightly"; beta -> "$APK_NAME-Beta"; else -> APK_NAME }
     // Copies: the configuration cache cannot keep a reference to the script's own values.
     val abis = RELEASE_ABIS.toList()

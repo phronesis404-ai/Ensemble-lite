@@ -37,10 +37,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
@@ -81,9 +84,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -183,7 +192,9 @@ fun ImmersiveContextScreen(navController: NavController, type: String, id: Strin
     remember(type, id) { vm.load(type, id) }
     val resp by vm.page.collectAsState()
     BoxWithConstraints(Modifier.fillMaxSize().background(Immersive.Page)) {
-        val sleeve = albumSleeve(maxWidth, maxHeight, com.music.spotui.ui.components.windowSize().large)
+        val isLarge = com.music.spotui.ui.components.windowSize().large
+        val sleeve = albumSleeve(maxWidth, maxHeight, isLarge)
+        val albumHeroHeight = minOf(maxWidth * 1.06f, maxHeight * 0.56f, if (isLarge) 500.dp else 480.dp)
         when (val r = resp) {
             is Response.Loading -> ContextLoading(navController, sleeve)
             is Response.Error -> {
@@ -197,7 +208,7 @@ fun ImmersiveContextScreen(navController: NavController, type: String, id: Strin
                     ImmersiveTopBar(title = "", collapse = { 0f }, onBack = { navController.navigateUp() })
                 }
             }
-            is Response.Success -> ImmersiveContextContent(navController, vm, r.data, sleeve)
+            is Response.Success -> ImmersiveContextContent(navController, vm, r.data, sleeve, albumHeroHeight)
         }
     }
 }
@@ -237,7 +248,13 @@ internal fun ContextLoading(navController: NavController, sleeve: Dp) {
 }
 
 @Composable
-private fun ImmersiveContextContent(navController: NavController, vm: ContextViewModel, p: ContextPageModel, sleeve: Dp) {
+private fun ImmersiveContextContent(
+    navController: NavController,
+    vm: ContextViewModel,
+    p: ContextPageModel,
+    sleeve: Dp,
+    albumHeroHeight: Dp = 440.dp,
+) {
     val context = LocalContext.current
     val playerVm: PlayerViewModel = viewModel()
     val currentSongId = playerVm.currentSongId.value
@@ -407,8 +424,8 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
         if (p.type == "liked") com.music.spotui.data.api.LikedGenres.filter(all, selectedGenre, genreState.byArtist) else all
     }
     val playPage = if (selectedGenre != null) p.copy(tracks = playTracks, complete = true) else p
-    fun playGenreSong(song: SongsModel) {
-        vm.play(playPage, song, sort, forceOrder = selectedGenre != null)
+    fun playGenreSong(song: SongsModel, clearQueue: Boolean = false) {
+        vm.play(playPage, song, sort, forceOrder = selectedGenre != null, clearQueue = clearQueue)
         playedGenre = selectedGenre
     }
     // An own playlist in its own order: its songs can be moved by hand, a handle on each while
@@ -430,13 +447,13 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
     }
     val rows = shown.first
 
-    // What the Play pill does: pause / resume this list, else start it (smart shuffle if it is on).
+    // What the Play pill does: pause / resume this list, else start it fresh (clearing queued tracks).
     fun onPlay() = when {
-        selectedGenre != null && playedGenre != selectedGenre && playTracks.isNotEmpty() -> playGenreSong(if (shuffle) playTracks.random() else sort.apply(playTracks).first())
+        selectedGenre != null && playedGenre != selectedGenre && playTracks.isNotEmpty() -> playGenreSong(if (shuffle) playTracks.random() else sort.apply(playTracks).first(), clearQueue = true)
         isThisContext && playing -> SongPlayer.pause()
-        isThisContext -> SongPlayer.play()
-        playTracks.isNotEmpty() && SmartShuffle.on.value == p.uri -> vm.playSmart(p, null)
-        playTracks.isNotEmpty() -> playGenreSong(if (shuffle) playTracks.random() else sort.apply(playTracks).first())
+        isThisContext -> { SongPlayer.stopAutoModes(); SongPlayer.play() }
+        playTracks.isNotEmpty() && SmartShuffle.on.value == p.uri -> vm.playSmart(p, null, clearQueue = true)
+        playTracks.isNotEmpty() -> playGenreSong(if (shuffle) playTracks.random() else sort.apply(playTracks).first(), clearQueue = true)
         else -> Unit
     }
     fun toggleSmart() {
@@ -486,7 +503,56 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
     }
 
     val refreshing by vm.refreshing
-    Box(Modifier.fillMaxSize()) {
+    val isAlbum = p.type == "album"
+    val isBrightAlbum = isAlbum && tint.luminance() > 0.45f
+    val albumTop = lerp(tint, Color.Black, if (isBrightAlbum) 0.44f else 0.22f)
+    val albumMid = lerp(tint, Color.Black, if (isBrightAlbum) 0.56f else 0.34f)
+    val albumLow = lerp(tint, Immersive.Page, if (isBrightAlbum) 0.72f else 0.56f)
+    val savedContext = SongPlayer.library[p.uri] ?: contextSaved
+    val onSpotify = !com.music.spotui.data.catalog.CatalogRuntime.isCatalogUri(p.uri)
+    val localVer = com.music.spotui.data.local.LocalLibraryBridge.version
+    val localCollection = remember(p.tracks, localVer) {
+        com.music.spotui.data.local.LocalLibraryBridge.matchCollection(p.tracks)
+    }
+    val downloadedOnlyCount = remember(p.tracks, OfflineStore.tracks.keys.toSet()) {
+        p.tracks.map { it.spotifyTrackId }.filter { it.isNotBlank() }.distinct().count { OfflineStore.isDownloaded(it) }
+    }
+    val albumIds = remember(p.tracks) {
+        p.tracks.map { it.spotifyTrackId }.filter { it.isNotBlank() }.distinct()
+    }
+    val albumLocalOnlyIds = remember(albumIds, localCollection, OfflineStore.tracks.keys.toSet()) {
+        localCollection.matchesByTrackId.keys.filterNot { OfflineStore.isDownloaded(it) }
+    }
+    val albumDownloadedCount = albumIds.count {
+        OfflineStore.isDownloaded(it) ||
+            it in localCollection.matchesByTrackId ||
+            OfflineStore.status[it] == OfflineStatus.Unavailable
+    }
+    val albumAllLocal = albumIds.isNotEmpty() && localCollection.allMatched && downloadedOnlyCount == 0
+    val albumDownloadBusy = albumIds.any {
+        val st = OfflineStore.status[it]
+        st == OfflineStatus.Queued || st is OfflineStatus.Downloading
+    }
+    val albumKept = OfflineCollections.isDownloaded(p.uri)
+    LaunchedEffect(isAlbum, albumKept, p.complete, p.tracks.size) {
+        if (isAlbum && albumKept && p.complete) OfflineCollections.sync(p)
+    }
+    val backdropModifier = if (isAlbum) {
+        // One continuous vertical wash running unbroken from behind the cover down through the
+        // action row, tracklist, and bottom bars so there is never a horizontal seam or black cut.
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0.00f to albumTop,
+                0.56f to albumTop,
+                0.76f to albumMid,
+                0.92f to albumLow,
+                1.00f to lerp(albumLow, Immersive.Page, 0.55f),
+            ),
+        )
+    } else {
+        Modifier.fillMaxSize()
+    }
+    Box(backdropModifier) {
       // Pull down to read the page again, as in the Classic look.
       androidx.compose.material3.pulltorefresh.PullToRefreshBox(
         isRefreshing = refreshing,
@@ -499,35 +565,55 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
             modifier = Modifier.fillMaxSize().immersiveHazeSource().immersiveChromeScroll(),
         ) {
             item(key = "header") {
-                ContextHeader(
-                    navController = navController,
-                    p = p,
-                    tint = tint,
-                    sleeve = sleeve,
-                    isLiked = isLiked,
-                    isThisContext = isThisContext,
-                    playing = playing,
-                    saved = SongPlayer.library[p.uri] ?: contextSaved,
-                    smart = smart,
-                    shuffled = isThisContext && (shuffle || smart),
-                    genreFiltered = selectedGenre != null,
-                    onPlay = ::onPlay,
-                    onShuffle = ::onShuffle,
-                    onToggleSaved = { vm.toggleContextSaved(p) },
-                    onToggleSmart = ::toggleSmart,
-                    onAskRemoveDownloads = { askRemoveDownloads = true },
-                    onShare = if ((p.type == "playlist" || p.type == "album") && p.uri.isNotBlank()) {
-                        {
-                            com.music.spotui.ui.components.SpotifyCode.show(
-                                com.music.spotui.ui.components.ShareTarget(p.uri, p.name, p.ownerName, p.coverUri),
-                            )
-                        }
-                    } else null,
-                    members = crew,
-                    onMembers = { showMembers = true },
-                    moving = moving.takeIf { canMove },
-                    onMove = { moving = !moving },
-                )
+                if (isAlbum) {
+                    AppleMusicAlbumHeader(
+                        navController = navController,
+                        p = p,
+                        heroHeight = albumHeroHeight,
+                        albumTop = albumTop,
+                        albumMid = albumMid,
+                        isThisContext = isThisContext,
+                        playing = playing,
+                        saved = savedContext,
+                        shuffled = isThisContext && (shuffle || smart),
+                        onSpotify = onSpotify,
+                        localCollection = localCollection,
+                        downloadedOnlyCount = downloadedOnlyCount,
+                        onPlay = ::onPlay,
+                        onShuffle = ::onShuffle,
+                        onToggleSaved = { vm.toggleContextSaved(p) },
+                    )
+                } else {
+                    ContextHeader(
+                        navController = navController,
+                        p = p,
+                        tint = tint,
+                        sleeve = sleeve,
+                        isLiked = isLiked,
+                        isThisContext = isThisContext,
+                        playing = playing,
+                        saved = savedContext,
+                        smart = smart,
+                        shuffled = isThisContext && (shuffle || smart),
+                        genreFiltered = selectedGenre != null,
+                        onPlay = ::onPlay,
+                        onShuffle = ::onShuffle,
+                        onToggleSaved = { vm.toggleContextSaved(p) },
+                        onToggleSmart = ::toggleSmart,
+                        onAskRemoveDownloads = { askRemoveDownloads = true },
+                        onShare = if (p.type == "playlist" && p.uri.isNotBlank()) {
+                            {
+                                com.music.spotui.ui.components.SpotifyCode.show(
+                                    com.music.spotui.ui.components.ShareTarget(p.uri, p.name, p.ownerName, p.coverUri),
+                                )
+                            }
+                        } else null,
+                        members = crew,
+                        onMembers = { showMembers = true },
+                        moving = moving.takeIf { canMove },
+                        onMove = { moving = !moving },
+                    )
+                }
             }
             if (p.type == "liked" && p.complete && all.isNotEmpty()) item(key = "liked-genres") {
                 com.music.spotui.ui.components.LikedGenreChips(all, genreState, selectedGenre, { genre ->
@@ -587,7 +673,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
             val (listed, keys) = drag.order?.takeIf { reordering }?.let { o -> o to o.map(PlaylistReorder::key) } ?: shown
             itemsIndexed(listed, key = { i, _ -> keys[i] }) { index, song ->
                 Column(if (reordering) movableRow(drag, song, Immersive.Raised) else Modifier) {
-                    ImmersiveSwipeToQueue(song) {
+                    ImmersiveSwipeToQueue(song, background = if (isAlbum) Color.Transparent else Immersive.Page) {
                         ImmersiveSongRow(
                             song = song,
                             playing = song.id == currentSongId && playing,
@@ -603,7 +689,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
                             // As in the Classic list: the heart and the download of the song, from the same state
                             // (what Spotify last reported, the list's one batch check, the downloads kept on the phone).
                             liked = com.music.spotui.di.trackSaved(song.spotifyTrackId, savedTracks),
-                            offline = OfflineStore.statusOf(song.spotifyTrackId),
+                            offline = OfflineStore.statusOf(song),
                             // Collaborative: the small face of who added the song. Being moved: its handle.
                             trailing = vm.adders.value.let { a -> a["row:" + song.rowUid] ?: a["song:" + song.spotifyTrackId] }.let { m ->
                                 val face: @Composable () -> Unit = {
@@ -619,7 +705,19 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
                             },
                         )
                     }
-                    if (index < rows.lastIndex) ImmersiveRowDivider(if (numbered) NumberedDividerInset else ImmersiveRowDividerInset)
+                    if (index < rows.lastIndex) {
+                        if (isAlbum) {
+                            Box(
+                                Modifier
+                                    .padding(start = NumberedDividerInset, end = Immersive.Gutter)
+                                    .fillMaxWidth()
+                                    .height(0.5.dp)
+                                    .background(Color.White.copy(alpha = 0.14f)),
+                            )
+                        } else {
+                            ImmersiveRowDivider(if (numbered) NumberedDividerInset else ImmersiveRowDividerInset)
+                        }
+                    }
                 }
             }
             // Phone files added to this playlist on this phone (the catalogue can't hold them).
@@ -636,7 +734,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
                             imageUrl = item.artUri,
                             round = false,
                             playing = LocalPlayer.active.value && np.uri == "local:${track.id}",
-                            onClick = { LocalPlayer.play(additions.map { it.toTrack() }, index, context = p.name) },
+                            onClick = { SongPlayer.stopAutoModes(); LocalPlayer.play(additions.map { it.toTrack() }, index, context = p.name, continues = true) },
                             trailing = {
                                 Icon(
                                     Icons.Rounded.Close,
@@ -671,14 +769,69 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
       }
         FastScrollbar(listState, Modifier.align(Alignment.CenterEnd))
 
-        // Search, sort and the playlist's menu live in the bar, as the header is the sleeve's.
-        val hasActions = findable || p.type == "playlist"
+        // Search, sort and the playlist/album menu live in the top bar.
+        // Albums also keep Download right in the floating translucent top-right controls (Apple Music style).
+        val hasActions = findable || p.type == "playlist" || isAlbum
         ImmersiveTopBar(
             title = p.name,
             listState = listState,
             onBack = { navController.navigateUp() },
             actions = if (hasActions) {
                 {
+                    if (isAlbum && onSpotify && p.tracks.isNotEmpty()) {
+                        if (albumDownloadBusy) {
+                            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                if (albumIds.isNotEmpty()) CircularProgressIndicator(
+                                    progress = { albumDownloadedCount.toFloat() / albumIds.size },
+                                    color = Color.White,
+                                    trackColor = Color.White.copy(alpha = 0.25f),
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(20.dp),
+                                ) else CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        } else {
+                            ImmersiveBarAction(
+                                icon = when {
+                                    albumAllLocal && !albumKept -> Icons.Rounded.OfflinePin
+                                    albumKept -> Icons.Rounded.DeleteOutline
+                                    else -> Icons.Rounded.Download
+                                },
+                                contentDescription = stringResource(
+                                    when {
+                                        albumAllLocal && !albumKept -> R.string.local_offline_badge_cd
+                                        albumKept -> R.string.context_menu_undownload
+                                        else -> R.string.context_menu_download
+                                    },
+                                ),
+                                onClick = {
+                                    when {
+                                        albumKept -> askRemoveDownloads = true
+                                        albumAllLocal -> Toast.makeText(
+                                            context,
+                                            context.getString(R.string.local_offline_collection_all, albumIds.size),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        else -> DownloadAsk.start(context) { q ->
+                                            com.music.spotui.di.Haptics.confirm()
+                                            OfflineCollections.download(p, q)
+                                            if (albumLocalOnlyIds.isEmpty()) {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.download_notification_downloading),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                },
+                                tint = if (albumKept || albumAllLocal) Immersive.Accent else Color.White,
+                            )
+                        }
+                    }
                     if (findable && all.isNotEmpty()) ImmersiveBarAction(
                         icon = Icons.Rounded.Search,
                         contentDescription = stringResource(R.string.immersive_detail_find),
@@ -691,7 +844,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
                         onClick = { sortMenu = true },
                         tint = if (sort.isCustom) Immersive.Text else Immersive.Accent,
                     )
-                    if (p.type == "playlist" || (!com.music.spotui.data.catalog.CatalogRuntime.isCatalogUri(p.uri) &&
+                    if (p.type == "playlist" || (onSpotify &&
                         (p.type == "album" || p.type == "liked" || p.type == "liked-artist"))) ImmersiveBarAction(
                         icon = Icons.Rounded.MoreHoriz,
                         contentDescription = stringResource(R.string.content_description_context_menu),
@@ -718,6 +871,236 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
 
 /** The wash behind Liked Songs' header, as the Classic page's purple-to-blue sleeve. */
 private val LikedTint = Color(0xFF4A3FA8)
+
+/**
+ * Apple Music-inspired Album header for the Immersive look: edge-to-edge full-bleed hero artwork
+ * seamlessly dissolving into a rich album-tinted canvas, centered title/artist/meta stack, and
+ * the signature centered Shuffle · white Play pill · Add/Saved action row. Classic remains Spotify.
+ */
+@Composable
+private fun AppleMusicAlbumHeader(
+    navController: NavController,
+    p: ContextPageModel,
+    heroHeight: Dp,
+    albumTop: Color,
+    albumMid: Color,
+    isThisContext: Boolean,
+    playing: Boolean,
+    saved: Boolean,
+    shuffled: Boolean,
+    onSpotify: Boolean,
+    localCollection: com.music.spotui.data.local.CollectionLocalMatch,
+    downloadedOnlyCount: Int,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onToggleSaved: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(heroHeight),
+        ) {
+            // Alpha-mask the bottom edge of the cover directly into transparency so the single
+            // continuous album wash underneath shows through seamlessly with zero horizontal seam.
+            ImmersiveCover(
+                url = p.coverUri,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.00f to Color.Black,
+                                0.48f to Color.Black,
+                                0.72f to Color.Black.copy(alpha = 0.58f),
+                                0.88f to Color.Black.copy(alpha = 0.16f),
+                                1.00f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+                shape = RectangleShape,
+                border = false,
+                placeholderIcon = Icons.Rounded.Album,
+            )
+            // Subtle top darkening keeps the floating back / download / menu icons crisp on bright covers.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.00f to Color.Black.copy(alpha = 0.24f),
+                            0.20f to Color.Transparent,
+                            1.00f to Color.Transparent,
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = HeaderGutter, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = p.name,
+                    style = Immersive.LargeTitle.copy(
+                        fontSize = 26.sp,
+                        lineHeight = 31.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    ),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (p.ownerName.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = p.ownerName,
+                        style = Immersive.Headline.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color.White.copy(alpha = 0.90f),
+                        ),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.immersiveClickable(onClick = {
+                            if (p.ownerUri.startsWith("spotify:artist:")) {
+                                navController.navigate(artistRoute(p.ownerName.substringBefore(",").trim(), p.ownerUri.substringAfterLast(":")))
+                            } else if (com.music.spotui.data.catalog.CatalogRuntime.isCatalogUri(p.ownerUri)) {
+                                navController.navigate(artistRoute(p.ownerName.substringBefore(",").trim(), p.ownerUri))
+                            } else if (p.ownerUri.startsWith("spotify:user:")) {
+                                navController.navigate(profileRoute(p.ownerUri.substringAfterLast(":"), p.ownerName))
+                            }
+                        }),
+                    )
+                }
+                if (p.metaLine.isNotBlank() || p.explicit) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (p.explicit) {
+                            ImmersiveExplicitBadge(Color.White.copy(alpha = 0.80f))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = p.metaLine,
+                            style = Immersive.Caption.copy(
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.72f),
+                            ),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (p.tracks.isNotEmpty()) {
+            val thisPlaying = isThisContext && playing
+            val pillInk = lerp(albumMid, Color.Black, 0.45f)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Immersive.Gutter),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Left: Shuffle translucent disc
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (shuffled) Color.White else Color.White.copy(alpha = 0.18f))
+                        .immersiveClickable(onClick = onShuffle),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = stringResource(R.string.immersive_shell_shuffle),
+                        tint = if (shuffled) pillInk else Color.White,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                // Center: Signature solid white Apple Music Play / Pause pill
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .height(46.dp)
+                        .widthIn(min = 156.dp, max = 216.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White)
+                        .immersiveClickable(onClick = onPlay)
+                        .padding(horizontal = 24.dp),
+                ) {
+                    Icon(
+                        imageVector = if (thisPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = pillInk,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(if (thisPlaying) R.string.immersive_detail_pause else R.string.immersive_shell_play),
+                        style = Immersive.BodyStrong.copy(color = pillInk, fontSize = 16.sp),
+                        maxLines = 1,
+                    )
+                }
+                // Right: Add (+) / Saved (✓) translucent disc
+                if (onSpotify) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (saved) Color.White else Color.White.copy(alpha = 0.18f))
+                            .immersiveClickable(onClick = onToggleSaved),
+                    ) {
+                        Icon(
+                            imageVector = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
+                            contentDescription = stringResource(if (saved) R.string.immersive_detail_unsave else R.string.immersive_detail_save),
+                            tint = if (saved) pillInk else Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.size(44.dp))
+                }
+            }
+        }
+
+        if (p.description.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            ImmersiveAboutText(
+                text = p.description,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Immersive.Gutter),
+                maxLines = 2,
+            )
+        }
+
+        if (localCollection.anyMatched) {
+            Spacer(Modifier.height(10.dp))
+            val localStatusText = when {
+                localCollection.allMatched -> stringResource(R.string.local_offline_collection_all, localCollection.totalTrackCount)
+                downloadedOnlyCount > 0 -> stringResource(R.string.local_offline_collection_downloaded_and_local, localCollection.matchedCount, downloadedOnlyCount)
+                else -> stringResource(R.string.local_offline_collection_partial, localCollection.matchedCount, localCollection.totalTrackCount)
+            }
+            Text(
+                text = localStatusText,
+                style = Immersive.Caption.copy(color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = HeaderGutter),
+            )
+        }
+    }
+}
 
 /**
  * Everything above the track list: the sleeve, the title, the owner, the meta line, the Play and
@@ -879,6 +1262,13 @@ private fun ContextHeader(
             }
             Spacer(Modifier.height(14.dp))
             val onSpotify = !com.music.spotui.data.catalog.CatalogRuntime.isCatalogUri(p.uri)
+            val localVer = com.music.spotui.data.local.LocalLibraryBridge.version
+            val localCollection = remember(p.tracks, localVer) {
+                com.music.spotui.data.local.LocalLibraryBridge.matchCollection(p.tracks)
+            }
+            val downloadedOnlyCount = remember(p.tracks, OfflineStore.tracks.keys.toSet()) {
+                p.tracks.map { it.spotifyTrackId }.filter { it.isNotBlank() }.distinct().count { OfflineStore.isDownloaded(it) }
+            }
             if (onSpotify || onShare != null) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onSpotify && p.type != "liked") ImmersiveCircleButton(
                     icon = if (saved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -888,21 +1278,38 @@ private fun ContextHeader(
                 )
                 if (onSpotify) {
                     val ids = p.tracks.map { it.spotifyTrackId }.filter { it.isNotBlank() }.distinct()
+                    val localOnlyIds = localCollection.matchesByTrackId.keys.filterNot { OfflineStore.isDownloaded(it) }
                     val downloadedCount = ids.count {
-                        OfflineStore.isDownloaded(it) || OfflineStore.status[it] == OfflineStatus.Unavailable
+                        OfflineStore.isDownloaded(it) ||
+                            it in localCollection.matchesByTrackId ||
+                            OfflineStore.status[it] == OfflineStatus.Unavailable
                     }
+                    val allLocalLibrary = ids.isNotEmpty() && localCollection.allMatched && downloadedOnlyCount == 0
                     val busy = ids.any {
                         val st = OfflineStore.status[it]
                         st == OfflineStatus.Queued || st is OfflineStatus.Downloading
                     }
                     val listKept = OfflineCollections.isDownloaded(p.uri)
                     LaunchedEffect(listKept, p.complete, p.tracks.size) { if (listKept && p.complete) OfflineCollections.sync(p) }
-                    DownloadCircle(downloadedCount, ids.size, busy, listKept) {
-                        if (listKept) onAskRemoveDownloads()
-                        else DownloadAsk.start(context) { q ->
-                            com.music.spotui.di.Haptics.confirm()
-                            OfflineCollections.download(p, q)
-                            Toast.makeText(context, context.getString(R.string.download_notification_downloading), Toast.LENGTH_SHORT).show()
+                    DownloadCircle(downloadedCount, ids.size, busy, listKept, allLocalLibrary = allLocalLibrary) {
+                        when {
+                            listKept -> onAskRemoveDownloads()
+                            allLocalLibrary -> Toast.makeText(
+                                context,
+                                context.getString(R.string.local_offline_collection_all, ids.size),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            else -> DownloadAsk.start(context) { q ->
+                                com.music.spotui.di.Haptics.confirm()
+                                OfflineCollections.download(p, q)
+                                if (localOnlyIds.isEmpty()) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.download_notification_downloading),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
                         }
                     }
                     if (!genreFiltered && SmartShuffle.canPlay(p.uri)) ImmersiveCircleButton(
@@ -924,6 +1331,15 @@ private fun ContextHeader(
                     onClick = onShare,
                     tint = Immersive.Text,
                 )
+            }
+            if (localCollection.anyMatched) {
+                Spacer(Modifier.height(10.dp))
+                val localStatusText = when {
+                    localCollection.allMatched -> stringResource(R.string.local_offline_collection_all, localCollection.totalTrackCount)
+                    downloadedOnlyCount > 0 -> stringResource(R.string.local_offline_collection_downloaded_and_local, localCollection.matchedCount, downloadedOnlyCount)
+                    else -> stringResource(R.string.local_offline_collection_partial, localCollection.matchedCount, localCollection.totalTrackCount)
+                }
+                Text(localStatusText, style = Immersive.Caption.copy(color = Immersive.Accent, fontWeight = FontWeight.SemiBold))
             }
         } else if (onShare != null) {
             Spacer(Modifier.height(14.dp))
@@ -956,7 +1372,14 @@ private fun LikedSleeve(modifier: Modifier) {
  * states in a round 44 dp button.
  */
 @Composable
-private fun DownloadCircle(downloaded: Int, total: Int, busy: Boolean, kept: Boolean, onClick: () -> Unit) {
+private fun DownloadCircle(
+    downloaded: Int,
+    total: Int,
+    busy: Boolean,
+    kept: Boolean,
+    allLocalLibrary: Boolean = false,
+    onClick: () -> Unit,
+) {
     val all = kept && !busy
     Box(
         modifier = Modifier
@@ -967,6 +1390,12 @@ private fun DownloadCircle(downloaded: Int, total: Int, busy: Boolean, kept: Boo
         contentAlignment = Alignment.Center,
     ) {
         when {
+            allLocalLibrary && !busy && !kept -> Icon(
+                androidx.compose.material.icons.Icons.Rounded.OfflinePin,
+                stringResource(R.string.local_offline_badge_cd),
+                tint = Immersive.Accent,
+                modifier = Modifier.size(22.dp),
+            )
             all -> Icon(
                 Icons.Rounded.DeleteOutline, stringResource(R.string.context_menu_undownload),
                 tint = Immersive.Accent, modifier = Modifier.size(22.dp),

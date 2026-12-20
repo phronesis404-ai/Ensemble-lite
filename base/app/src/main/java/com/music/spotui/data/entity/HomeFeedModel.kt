@@ -53,15 +53,22 @@ fun List<HomeSection>.withoutDj(): List<HomeSection> =
  * when the feed leads with a titled section (Liked Songs was then missing from Home, reported). The
  * podcasts and audiobooks chips keep none of it; nothing while the feed has nothing yet.
  */
-fun homeShortcuts(grid: List<HomeItem>?, feedEmpty: Boolean, facet: String, likedName: String, zeekName: String = "Zeek"): List<HomeItem>? {
+fun homeShortcuts(
+    grid: List<HomeItem>?,
+    feedEmpty: Boolean,
+    facet: String,
+    likedName: String,
+    zeekName: String = "Zeek",
+    youRadioName: String = "YouRadio",
+): List<HomeItem>? {
     val shortcuts = when {
         grid != null -> grid.withLikedFirst(likedName)
         feedEmpty || (facet.isNotEmpty() && !facet.startsWith("music")) -> null
         else -> emptyList<HomeItem>().withLikedFirst(likedName)
     } ?: return null
-    // Zeek is a native destination in the existing shortcut grid, not another Home shelf. Append
-    // after Spotify's / user's existing shortcuts so none are displaced by the new feature.
-    return shortcuts + HomeItem.Zeek(name = zeekName)
+    // Zeek and YouRadio sit side by side as native destinations in the existing shortcut grid,
+    // appended after Spotify's / user's existing shortcuts so none are displaced.
+    return shortcuts + listOf(HomeItem.Zeek(name = zeekName), HomeItem.YouRadio(name = youRadioName))
 }
 
 /**
@@ -124,4 +131,8 @@ sealed class HomeItem {
     /** Synthetic Home shortcut; never comes from or gets written back to Spotify's feed. */
     @kotlinx.serialization.Serializable
     data class Zeek(override val name: String = "Zeek", override val imageUrl: String = "") : HomeItem()
+
+    /** Synthetic Home shortcut for YouRadio placed beside Zeek. */
+    @kotlinx.serialization.Serializable
+    data class YouRadio(override val name: String = "YouRadio", override val imageUrl: String = "") : HomeItem()
 }

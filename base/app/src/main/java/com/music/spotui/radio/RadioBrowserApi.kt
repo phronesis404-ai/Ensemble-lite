@@ -67,7 +67,7 @@ object RadioBrowserApi {
         "https://at1.api.radio-browser.info",
     )
     private const val CURATED_PREFIX = "curated-"
-    private const val USER_AGENT = "Spotifu/1.2.4-nightly (+https://github.com/phronesis404-ai/Ensemble-lite)"
+    private const val USER_AGENT = "Ensemble/1.0 (Live Radio module; +https://github.com/phronesis404-ai/Ensemble)"
     private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
     private val json = Json { ignoreUnknownKeys = true }

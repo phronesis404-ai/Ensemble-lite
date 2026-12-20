@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_native_audio_title">Native player (experimental)</string>
     <string name="settings_native_audio_detail">The account\'s songs are played by the app\'s own player instead of the hidden web page. Being tried: sorted lists play in their own order, and some controls may lag.</string>
-    <string name="brand_name" translatable="false">Ensemble C₀</string>
+    <string name="brand_name" translatable="false">Ensemble</string>
     <string name="welcome_rotate_sources">from the sources you choose.</string>
     <string name="welcome_rotate_mix">mixed like a DJ set.</string>
     <string name="album_label">Label: %1$s</string>
@@ -12,8 +12,8 @@
     <string name="settings_automix_duration_auto">Automatic</string>
     <string name="settings_automix_duration_none">No limit</string>
     <string name="settings_automix_seconds">%1$d s</string>
-    <string name="settings_local_files_shown">Show Local Files</string>
-    <string name="settings_local_files_shown_detail">The Local Files row in your Library. Off: hidden; no file is touched.</string>
+    <string name="settings_local_files_shown">Show Offline</string>
+    <string name="settings_local_files_shown_detail">The Offline row in your Library. Off: hidden; no file is touched.</string>
     <string name="pass_section">Other devices</string>
     <string name="pass_send">Send to another device</string>
     <string name="pass_send_detail">Scan the code shown by your TV, computer or other phone: it gets your settings, extensions and sign-in.</string>
@@ -36,5 +36,5 @@
     <string name="settings_genius_title">Genius</string>
     <string name="settings_genius_detail">What songs mean and the annotations on their lines, and Genius lyrics when no other source has them. Off: nothing is asked of Genius.</string>
     <string name="welcome_start">Get started</string>
-    <string name="setup_account_spotify_next">You sign in next, on Spotify\'s own page. Ensemble C₀ never sees your password.</string>
+    <string name="setup_account_spotify_next">You sign in next, on Spotify\'s own page. Ensemble never sees your password.</string>
 </resources>

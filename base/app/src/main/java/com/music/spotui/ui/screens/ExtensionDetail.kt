@@ -403,7 +403,7 @@ internal fun ExtensionSectionSettings(p: com.music.spotui.extensions.SectionPlac
 
 /** One of the extension's options (manifest `settings`), saved as JSON as it changes. */
 @Composable
-private fun SettingEditor(id: String, s: Setting) {
+internal fun SettingEditor(id: String, s: Setting) {
     var value by remember(id, s.key) { mutableStateOf(settingInitial(id, s)) }
     fun save(v: String) {
         value = v

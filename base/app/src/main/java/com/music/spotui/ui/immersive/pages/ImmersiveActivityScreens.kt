@@ -3,6 +3,7 @@ package com.music.spotui.ui.immersive.pages
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -17,22 +18,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,10 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -60,7 +72,9 @@ import app.myspoti.api.FriendActivity
 import app.myspoti.engine.R
 import app.myspoti.host.android.MyspotiRuntime
 import com.music.spotui.data.local.LocalMusic
+import com.music.spotui.data.local.LocalSortPref
 import com.music.spotui.data.local.LocalTrack
+import com.music.spotui.data.local.LocalTrackSort
 import com.music.spotui.di.LocalPlayer
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.ui.components.EpisodeDownloadButton
@@ -84,10 +98,16 @@ import com.music.spotui.ui.immersive.components.immersiveClickable
 import com.music.spotui.ui.immersive.components.immersiveSongListSkeleton
 import com.music.spotui.ui.immersive.motion.immersiveItemPlacement
 import com.music.spotui.ui.immersive.shell.ImmersiveBarAction
+import com.music.spotui.ui.immersive.sheets.ImmersiveGlassSheet
 import com.music.spotui.ui.navigation.profileRoute
 import com.music.spotui.ui.navigation.showRoute
 import com.music.spotui.ui.screens.AddLocalToPlaylistSheet
+import com.music.spotui.ui.screens.LocalDeleteBottomBar
 import com.music.spotui.ui.screens.LocalFoldersSheet
+import com.music.spotui.ui.screens.LocalSelectionBadge
+import com.music.spotui.ui.screens.localTrackSortLabel
+import com.music.spotui.ui.screens.localTrackSubtitle
+import com.music.spotui.ui.screens.rememberLocalFileDeleteController
 import com.music.spotui.ui.viewmodel.EpisodeViewModel
 import kotlinx.coroutines.launch
 
@@ -179,81 +199,312 @@ fun ImmersiveLocalFilesScreen(navController: NavController) {
     var askedOnce by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<List<LocalTrack>?>(null) }
     var find by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(LocalSortPref.load(context)) }
+    var sorting by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val sortedTracks = remember(tracks, sort) { sort.sort(tracks.orEmpty()) }
+    val shown = remember(sortedTracks, find) {
+        sortedTracks.filter { com.music.spotui.ui.components.matchesFind(find, it.title, it.artist, it.album) }
+    }
+    fun exitSelection() {
+        selecting = false
+        selectedIds = emptySet()
+    }
+    fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+    LaunchedEffect(tracks) {
+        val valid = tracks?.mapTo(HashSet()) { it.id } ?: return@LaunchedEffect
+        if (selectedIds.any { it !in valid }) selectedIds = selectedIds.filterTo(HashSet()) { it in valid }
+        if (valid.isEmpty() && selecting) exitSelection()
+    }
+    val deleteController = rememberLocalFileDeleteController(
+        containerColor = Immersive.Raised,
+        titleColor = Immersive.Text,
+        bodyColor = Immersive.TextSecondary,
+    ) { result ->
+        tracks = result.remainingTracks
+        val stillThere = result.remainingTracks.mapTo(HashSet()) { it.id }
+        if (!result.cancelled && result.failedCount == 0) {
+            exitSelection()
+        } else {
+            selectedIds = selectedIds.filterTo(HashSet()) { it in stillThere }
+            if (selectedIds.isEmpty()) selecting = false
+        }
+    }
+    BackHandler(enabled = selecting) { if (!deleteController.isDeleting()) exitSelection() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; askedOnce = true }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = LocalMusic.hasPermission(context) }
-    LaunchedEffect(granted) { if (granted) tracks = LocalMusic.tracks(context, refresh = true) }
+    LaunchedEffect(granted) {
+        if (granted) {
+            val loaded = LocalMusic.tracks(context, refresh = true)
+            tracks = loaded
+            com.music.spotui.data.local.LocalLibraryBridge.updateFromTracks(loaded)
+        }
+    }
 
     val np by SongPlayer.nowPlaying
     val playingLocal = LocalPlayer.active.value
     var adding by remember { mutableStateOf<LocalTrack?>(null) }
     adding?.let { t -> AddLocalToPlaylistSheet(t, onDismiss = { adding = null }) }
+    if (sorting) ImmersiveLocalSortSheet(
+        current = sort,
+        onSelect = { chosen ->
+            sort = chosen
+            LocalSortPref.save(context, chosen)
+            sorting = false
+        },
+        onDismiss = { sorting = false },
+    )
     var choosingFolders by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     if (choosingFolders) LocalFoldersSheet(
-        onChanged = { scope.launch { tracks = LocalMusic.tracks(context) } },
+        onChanged = {
+            scope.launch {
+                val loaded = LocalMusic.tracks(context)
+                tracks = loaded
+                com.music.spotui.data.local.LocalLibraryBridge.updateFromTracks(loaded)
+            }
+        },
         onDismiss = { choosingFolders = false },
     )
 
-    val title = stringResource(R.string.local_files_title)
+    val title = if (selecting) "${selectedIds.size} selected" else stringResource(R.string.local_files_title)
     val n = tracks?.size ?: 0
-    ImmersivePage(
-        title = title,
-        subtitle = if (granted && tracks != null) pluralStringResource(R.plurals.local_files_count, n, n) else null,
-        onBack = { navController.popBackStack() },
-        actions = if (granted) {
-            { ImmersiveBarAction(Icons.Rounded.Folder, stringResource(R.string.local_folders_button), onClick = { choosingFolders = true }) }
-        } else null,
-    ) {
-        when {
-            !granted -> item(key = "permission") {
-                LocalEmpty(
-                    stringResource(R.string.local_files_empty_section_title),
-                    stringResource(R.string.local_files_empty_section_subtitle),
-                    stringResource(if (askedOnce) R.string.local_files_empty_section_button_go_to_settings else R.string.local_files_empty_section_dialog_permission_rationale_accept),
-                ) {
-                    if (askedOnce) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                    else launcher.launch(LocalMusic.permission)
+    val chromeMinimized = com.music.spotui.ui.immersive.shell.LocalImmersiveChrome.current?.minimized == true
+    val compactChromeInset = com.music.spotui.ui.immersive.shell.ImmersiveBarInsets
+        .asPaddingValues().calculateBottomPadding()
+    val miniPlayerVisible = np.uri.isNotBlank() || playingLocal || SongPlayer.currentTrackId.isNotBlank()
+    val oneRowChrome = com.music.spotui.ui.components.windowSize().chromeInOneRow
+    // Anchor the action bar to the chrome's actual footprint, not the larger generic 170 dp
+    // content reserve: 56 dp tabs + safe inset, with the mini player and 8 dp gap when stacked.
+    val expandedChromeHeight = 56.dp + compactChromeInset + 2.dp +
+        if (miniPlayerVisible && !oneRowChrome) 64.dp else 0.dp
+    val selectionBarBottomPadding = if (chromeMinimized) {
+        56.dp + compactChromeInset + 10.dp
+    } else expandedChromeHeight + 12.dp
+    Box(Modifier.fillMaxSize()) {
+        ImmersivePage(
+            title = title,
+            subtitle = if (!selecting && granted && tracks != null) pluralStringResource(R.plurals.local_files_count, n, n) else null,
+            onBack = {
+                if (selecting) {
+                    if (!deleteController.isDeleting()) exitSelection()
+                } else {
+                    navController.popBackStack()
                 }
-            }
-            tracks == null -> immersiveSongListSkeleton(count = 8)
-            tracks?.isEmpty() == true -> item(key = "none") {
-                LocalEmpty(stringResource(R.string.local_files_empty_section_no_files_title), stringResource(R.string.local_files_none_subtitle), null) {}
-            }
-            else -> {
-                item(key = "buttons") {
-                    ImmersivePlayShuffleButtons(
-                        onPlay = {
-                            when {
-                                playingLocal && SongPlayer.isPlaying() -> SongPlayer.pause()
-                                playingLocal -> SongPlayer.play()
-                                else -> tracks?.let { LocalPlayer.play(it, 0) }
-                            }
-                        },
-                        onShuffle = { tracks?.let { if (it.isNotEmpty()) LocalPlayer.play(it, it.indices.random(), shuffle = true) } },
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    )
+            },
+            modifier = if (selecting) Modifier.padding(bottom = selectionBarBottomPadding + 84.dp) else Modifier,
+            actions = if (granted && !selecting) {
+                { ImmersiveBarAction(Icons.Rounded.Folder, stringResource(R.string.local_folders_button), onClick = { choosingFolders = true }) }
+            } else null,
+            bottomPadding = if (selecting) 0.dp else Immersive.BottomChrome,
+        ) {
+            when {
+                !granted -> item(key = "permission") {
+                    LocalEmpty(
+                        stringResource(R.string.local_files_empty_section_title),
+                        stringResource(R.string.local_files_empty_section_subtitle),
+                        stringResource(if (askedOnce) R.string.local_files_empty_section_button_go_to_settings else R.string.local_files_empty_section_dialog_permission_rationale_accept),
+                    ) {
+                        if (askedOnce) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                        else launcher.launch(LocalMusic.permission)
+                    }
                 }
-                item(key = "find") {
-                    ImmersiveSearchField(
-                        query = find, onQueryChange = { find = it }, onSubmit = {},
-                        placeholder = stringResource(R.string.local_files_find_hint),
-                        modifier = Modifier.padding(horizontal = Immersive.Gutter, vertical = 6.dp),
-                    )
+                tracks == null -> immersiveSongListSkeleton(count = 8)
+                tracks?.isEmpty() == true -> item(key = "none") {
+                    LocalEmpty(stringResource(R.string.local_files_empty_section_no_files_title), stringResource(R.string.local_files_none_subtitle), null) {}
                 }
-                val shown = tracks.orEmpty().filter { com.music.spotui.ui.components.matchesFind(find, it.title, it.artist, it.album) }
-                if (shown.isEmpty() && find.isNotBlank()) item(key = "find-empty") {
-                    ImmersiveMessageState(stringResource(R.string.assisted_curation_search_empty_view_no_result_title, find.trim()))
-                }
-                items(shown, key = { it.id }) { t ->
-                    val current = playingLocal && np.uri == "local:${t.id}"
-                    Column(immersiveItemPlacement()) {
-                        ImmersiveListRow(
-                            title = t.title, subtitle = t.artist.ifBlank { null }, imageUrl = t.artUri.toString(), round = false,
-                            playing = current,
-                            // The whole folder plays from this song, even when the list is filtered.
-                            onClick = { tracks?.let { all -> LocalPlayer.play(all, all.indexOf(t).coerceAtLeast(0)) } },
-                            onMore = { adding = t },
+                else -> {
+                    if (!selecting) {
+                        item(key = "buttons") {
+                            ImmersivePlayShuffleButtons(
+                                onPlay = {
+                                    when {
+                                        playingLocal && SongPlayer.isPlaying() -> SongPlayer.pause()
+                                        playingLocal -> SongPlayer.play()
+                                        sortedTracks.isNotEmpty() -> LocalPlayer.play(sortedTracks, 0, continues = true)
+                                    }
+                                },
+                                onShuffle = { if (sortedTracks.isNotEmpty()) LocalPlayer.play(sortedTracks, sortedTracks.indices.random(), shuffle = true, continues = true) },
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+                    item(key = "find") {
+                        ImmersiveSearchField(
+                            query = find, onQueryChange = { find = it }, onSubmit = {},
+                            placeholder = stringResource(R.string.local_files_find_hint),
+                            modifier = Modifier.padding(horizontal = Immersive.Gutter, vertical = 6.dp),
                         )
+                    }
+                    item(key = "sort") {
+                        if (selecting) {
+                            val allShownSelected = shown.isNotEmpty() && shown.all { it.id in selectedIds }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Immersive.Gutter, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Immersive.Raised)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = if (allShownSelected) "Clear" else "Select all",
+                                    style = Immersive.Subhead.copy(color = Immersive.Accent, fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !deleteController.isDeleting(), role = Role.Button) {
+                                            selectedIds = if (allShownSelected) emptySet() else shown.mapTo(HashSet()) { it.id }
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Cancel",
+                                    style = Immersive.Subhead.copy(color = Immersive.TextSecondary),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !deleteController.isDeleting(), role = Role.Button) { exitSelection() }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = Immersive.Gutter, vertical = 2.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.immersiveClickable(onClick = { sorting = true }).padding(vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.SwapVert, contentDescription = null, tint = Immersive.Text, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        text = stringResource(localTrackSortLabel(sort)),
+                                        style = Immersive.Subhead.copy(color = Immersive.Text),
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (sortedTracks.isNotEmpty()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Immersive.Raised)
+                                            .immersiveClickable(onClick = { selecting = true })
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.Checklist, contentDescription = null, tint = Immersive.Text, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Modify Files",
+                                            style = Immersive.Subhead.copy(color = Immersive.Text, fontWeight = FontWeight.Medium),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (shown.isEmpty() && find.isNotBlank()) item(key = "find-empty") {
+                        ImmersiveMessageState(stringResource(R.string.assisted_curation_search_empty_view_no_result_title, find.trim()))
+                    }
+                    items(shown, key = { it.id }) { t ->
+                        val current = playingLocal && (np.uri == "local:${t.id}" || LocalPlayer.current()?.id == t.id)
+                        val isSelected = selecting && t.id in selectedIds
+                        Column(
+                            immersiveItemPlacement()
+                                .background(if (isSelected) Immersive.Accent.copy(alpha = 0.12f) else Color.Transparent),
+                        ) {
+                            ImmersiveListRow(
+                                title = t.title, subtitle = localTrackSubtitle(t, sort).ifBlank { null }, imageUrl = t.artUri.toString(), round = false,
+                                playing = current,
+                                // The whole folder plays from this song in the selected sort order, even when filtered.
+                                onClick = {
+                                    if (!deleteController.isDeleting()) {
+                                        if (selecting) toggleSelection(t.id)
+                                        else LocalPlayer.play(sortedTracks, sortedTracks.indexOf(t).coerceAtLeast(0), continues = true)
+                                    }
+                                },
+                                onMore = if (selecting) null else ({ adding = t }),
+                                trailing = if (selecting) {
+                                    {
+                                        LocalSelectionBadge(
+                                            selected = isSelected,
+                                            accent = Immersive.Accent,
+                                            borderColor = Immersive.TextSecondary,
+                                            checkTint = Immersive.Page,
+                                        )
+                                    }
+                                } else null,
+                                onLongClick = {
+                                    if (!deleteController.isDeleting()) {
+                                        if (!selecting) {
+                                            selecting = true
+                                            selectedIds = setOf(t.id)
+                                        } else {
+                                            toggleSelection(t.id)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (selecting) {
+            LocalDeleteBottomBar(
+                selectedCount = selectedIds.size,
+                deleting = deleteController.isDeleting(),
+                surfaceColor = Immersive.Raised,
+                borderColor = Immersive.Text,
+                horizontalPadding = Immersive.Gutter,
+                bottomPadding = selectionBarBottomPadding,
+                onDelete = {
+                    val targets = sortedTracks.filter { it.id in selectedIds }
+                    deleteController.requestDelete(targets)
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImmersiveLocalSortSheet(
+    current: LocalTrackSort,
+    onSelect: (LocalTrackSort) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ImmersiveGlassSheet(onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                text = stringResource(R.string.filter_and_sort_sort_section_title),
+                style = Immersive.Title,
+                modifier = Modifier.padding(horizontal = Immersive.Gutter, vertical = 8.dp),
+            )
+            for (option in LocalTrackSort.entries) {
+                val selected = option == current
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onSelect(option) }
+                        .padding(horizontal = Immersive.Gutter, vertical = 14.dp),
+                ) {
+                    Text(
+                        text = stringResource(localTrackSortLabel(option)),
+                        style = Immersive.Body.copy(color = if (selected) Immersive.Accent else Immersive.Text),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Immersive.Accent, modifier = Modifier.size(20.dp))
                     }
                 }
             }

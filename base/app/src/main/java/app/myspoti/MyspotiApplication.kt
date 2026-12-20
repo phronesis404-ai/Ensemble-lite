@@ -33,7 +33,17 @@ class MyspotiApplication : Application() {
         Graph.init(this)
         app.myspoti.host.android.LastExit.markStage(this, "Application: connect player engine")
         SongPlayer.attachEngine(Graph.currentSongState)
+        com.music.spotui.zeek.CustomVibeStore.init(this)
+        com.music.spotui.zeek.ZeekTimeAware.init(this)
+        com.music.spotui.zeek.AppLaunchBridge.registerShortcuts(this)
+        app.ensemble.zeekvoice.ZeekSpeechController.get(this) { gain ->
+            com.music.spotui.di.SongPlayer.setVoiceDuckGain(gain)
+        }.setShouldRequestAudioFocus {
+            !(com.music.spotui.di.LocalPlayer.active.value && com.music.spotui.di.LocalPlayer.playWhenReady())
+        }
         com.music.spotui.zeek.ZeekDjReplenisher.start(this)
+        com.music.spotui.youradio.YouRadioController.init(this)
+        com.music.spotui.data.local.LocalLibraryBridge.init(this)
         // Headphones or Bluetooth gone: pause rather than play on the speaker.
         app.myspoti.host.android.LastExit.markStage(this, "Application: register audio callbacks")
         com.music.spotui.di.NoisyAudio.register(this)
@@ -65,6 +75,11 @@ class MyspotiApplication : Application() {
         app.myspoti.host.android.LastExit.markStage(this, "Application: apply TV settings")
         com.music.spotui.ui.tv.TvCaps.apply(this)
         app.myspoti.host.android.LastExit.markStage(this, "Application.onCreate complete; waiting for MainActivity")
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        app.ensemble.zeekvoice.ZeekSpeechController.peek()?.onTrimMemory(level)
     }
 
     /**

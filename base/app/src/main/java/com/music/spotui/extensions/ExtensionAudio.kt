@@ -63,6 +63,11 @@ object ExtensionAudio {
         OfflineStore.byLocalId(t.id)?.takeIf { t.uri.scheme == "file" }?.let { o ->
             return listOfNotNull(downloaded, o.file.substringAfterLast('.', "").uppercase().ifBlank { null }, o.source.ifBlank { null }, extensionName(o.providerId)).distinct().joinToString(" · ")
         }
+        if (t.uri.scheme == "content" || t.uri.scheme == "file") {
+            val info = com.music.spotui.data.local.LocalLibraryBridge.audioInfo(com.music.spotui.di.Graph.app, t)
+            val details = info?.summaryLabel()?.takeIf { it.isNotBlank() }
+            return listOfNotNull("Offline", details).joinToString(" · ")
+        }
         if (t.uri.scheme != SCHEME) return ""
         val s = known[t.uri.lastPathSegment.orEmpty()]?.stream ?: return ""
         return listOfNotNull(extensionName(s.providerId), s.qualityLabel()).joinToString(" · ")
@@ -234,8 +239,9 @@ object ExtensionAudio {
      * For the player's data source: the audio of a `myspoti-ext:` item, or null. Blocks.
      * [again]: the answer kept is dropped and the extensions are asked anew (its address was refused).
      * [ahead]: asked before the song plays (the extension is told so).
+     * [graceMs]: optional grace window for higher-priority providers during preloading.
      */
-    fun resolve(u: Uri, again: Boolean = false, ahead: Boolean = false): AudioStream? {
+    fun resolve(u: Uri, again: Boolean = false, ahead: Boolean = false, graceMs: Long? = null): AudioStream? {
         Saved.load()
         val key = u.lastPathSegment.orEmpty()
         if (again) {
@@ -253,7 +259,40 @@ object ExtensionAudio {
         val mine = java.util.concurrent.CompletableFuture<AudioStream?>()
         asking[key] = mine
         return try {
-            Extensions.audioBlocking(track(u), ahead)?.also { keep(key, it) }.also { mine.complete(it) }
+            Extensions.audioBlocking(track(u), ahead, graceMs)?.also { keep(key, it) }.also { mine.complete(it) }
+        } catch (t: Throwable) {
+            mine.complete(null); throw t
+        } finally {
+            asking.remove(key, mine)
+        }
+    }
+
+    /** Suspends to resolve [u] (deduplicated against in-flight requests, caching fresh answers). */
+    suspend fun resolveAsync(u: Uri, ahead: Boolean = true, graceMs: Long? = null): AudioStream? =
+        withContext(Dispatchers.IO) { resolve(u, ahead = ahead, graceMs = graceMs) }
+
+    /** Suspends to resolve a [SongsModel] via the audio-source extensions (used by [NextTrackPreloader]). */
+    suspend fun resolveSongAhead(s: SongsModel, isrc: String? = null, graceMs: Long? = null): AudioStream? {
+        if (s.spotifyTrackId.isBlank()) return null
+        Saved.load()
+        val key = s.spotifyTrackId
+        known[key]?.takeIf { it.fresh }?.let { return it.stream }
+        asking[key]?.let { pending ->
+            runCatching {
+                withTimeoutOrNull(Extensions.AUDIO_MS) {
+                    withContext(Dispatchers.IO) { pending.get(Extensions.AUDIO_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                }
+            }.getOrNull()?.let { return it }
+        }
+        val mine = java.util.concurrent.CompletableFuture<AudioStream?>()
+        asking[key] = mine
+        return try {
+            val info = Extensions.trackInfo(
+                key, s.title, s.singer, s.album, s.durationMs.toLong(), s.coverUri,
+            ).let { if (!isrc.isNullOrBlank()) it.copy(isrc = isrc) else it }
+            Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS, ahead = true, graceMs = graceMs)
+                ?.also { keep(key, it) }
+                .also { mine.complete(it) }
         } catch (t: Throwable) {
             mine.complete(null); throw t
         } finally {
@@ -285,7 +324,9 @@ object ExtensionAudio {
         // A downloaded song plays from its file whatever the extensions have: asked first, a miss (after
         // up to 13 s) sent a song marked downloaded to Spotify's stream.
         Saved.load()
-        if (!OfflineStore.isDownloaded(picked.spotifyTrackId)) {
+        if (!OfflineStore.isDownloaded(picked.spotifyTrackId) &&
+            com.music.spotui.data.local.LocalLibraryBridge.playbackLocalTrack(picked) == null
+        ) {
             // A tap waits [Extensions.PICK_AUDIO_MS] for the extensions, then Spotify plays the song.
             // The outer bound also covers a wait in the extension's queue or for extensions still loading.
             // The direct path has no safe handoff after fallback; do not detach the resolution.
@@ -332,13 +373,15 @@ object ExtensionAudio {
         withContext(Dispatchers.Main) { LocalPlayer.listGrew(uri, tracks) }
     }
 
-    /** The local player's item for [s]: its file when downloaded, else asked to the extensions when it plays. */
+    /** The local player's item for [s]: a metadata-matched local file, its download, else asked to the extensions when it plays. */
     fun localTrack(s: SongsModel): LocalTrack =
-        OfflineStore.tracks[s.spotifyTrackId]?.takeIf { OfflineStore.isDownloaded(s.spotifyTrackId) }?.let(OfflineStore::toLocalTrack) ?: LocalTrack(
-            id = OfflineStore.localIdOf(s.spotifyTrackId), uri = uri(s), title = s.title, artist = s.singer,
-            album = s.album, durationMs = s.durationMs.toLong(), artUri = Uri.parse(s.coverUri),
-            speech = com.music.spotui.data.offline.episodeKeyOf(s) != null || s.url.startsWith("spotify:episode:"),
-        )
+        com.music.spotui.data.local.LocalLibraryBridge.playbackLocalTrack(s)
+            ?: OfflineStore.tracks[s.spotifyTrackId]?.takeIf { OfflineStore.isDownloaded(s.spotifyTrackId) }?.let(OfflineStore::toLocalTrack)
+            ?: LocalTrack(
+                id = OfflineStore.localIdOf(s.spotifyTrackId), uri = uri(s), title = s.title, artist = s.singer,
+                album = s.album, durationMs = s.durationMs.toLong(), artUri = Uri.parse(s.coverUri),
+                speech = com.music.spotui.data.offline.episodeKeyOf(s) != null || s.url.startsWith("spotify:episode:"),
+            )
 
     /**
      * Any play of the song [trackId] (SongPlayer.playSong): [songs] when the caller has the list
@@ -362,18 +405,22 @@ object ExtensionAudio {
      */
     suspend fun enqueue(trackId: String, next: Boolean): Boolean {
         val downloaded = OfflineStore.tracks[trackId]?.takeIf { OfflineStore.isDownloaded(trackId) }?.let(OfflineStore::toLocalTrack)
-        val track = downloaded ?: if (Extensions.hasAudioSource()) lookup(trackId)?.let(::localTrack) else null
+        val track = downloaded ?: lookup(trackId)?.let { s ->
+            com.music.spotui.data.local.LocalLibraryBridge.playbackLocalTrack(s)
+                ?: if (Extensions.hasAudioSource()) localTrack(s) else null
+        }
         track ?: return false
         withContext(Dispatchers.Main) { LocalPlayer.enqueue(track, next) }
         return true
     }
 
     /**
-     * [enqueue] for a song the caller already has (a list being queued): no look-up. Its download,
-     * else the extension's stream; null when neither has it, Spotify's queue takes it then.
+     * [enqueue] for a song the caller already has (a list being queued): no look-up. Its matched
+     * local file, its download, else the extension's stream; null when none has it.
      */
     fun queueTrack(s: SongsModel): LocalTrack? =
-        OfflineStore.tracks[s.spotifyTrackId]?.takeIf { OfflineStore.isDownloaded(s.spotifyTrackId) }?.let(OfflineStore::toLocalTrack)
+        com.music.spotui.data.local.LocalLibraryBridge.playbackLocalTrack(s)
+            ?: OfflineStore.tracks[s.spotifyTrackId]?.takeIf { OfflineStore.isDownloaded(s.spotifyTrackId) }?.let(OfflineStore::toLocalTrack)
             ?: if (Extensions.hasAudioSource()) localTrack(s) else null
 
     /** The song's title, artists, album and length from Spotify, for a play that knows only its uri. */

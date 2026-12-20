@@ -159,11 +159,14 @@ internal fun TabBarContent(
         ) {
             // Search is the odd one out: a circle of its own beside the pill.
             listOf(Routes.Home, Routes.Library).forEach { item ->
-                val tint = if (selectedTab == item.route) Immersive.Accent else Immersive.Text.copy(alpha = 0.65f)
                 tab(
                     key = item.route,
-                    icon = { TabIcon(item, tint) },
+                    icon = {
+                        val tint = if (selectedTab == item.route) Immersive.Accent else Immersive.Text.copy(alpha = 0.65f)
+                        TabIcon(item, tint)
+                    },
                     title = {
+                        val tint = if (selectedTab == item.route) Immersive.Accent else Immersive.Text.copy(alpha = 0.65f)
                         Text(
                             text = tabLabel(item),
                             style = TabLabel,

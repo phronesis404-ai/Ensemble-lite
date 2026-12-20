@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,14 +71,16 @@ import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 import com.music.spotui.data.local.LocalMusic
+import com.music.spotui.data.local.LocalSortPref
 import com.music.spotui.data.local.LocalTrack
+import com.music.spotui.data.local.LocalTrackSort
 import com.music.spotui.di.LocalPlayer
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.ui.components.pressable
 import com.music.spotui.ui.theme.AppBackground
 
 /** "Local Files": the device's own audio files, played by [LocalPlayer]. */
-@OptIn(ExperimentalGlideComposeApi::class)
+@OptIn(ExperimentalGlideComposeApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun LocalFilesScreen(navController: NavController) {
     val context = LocalContext.current
@@ -79,20 +88,76 @@ fun LocalFilesScreen(navController: NavController) {
     var askedOnce by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<List<LocalTrack>?>(null) }
     var find by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(LocalSortPref.load(context)) }
+    var sorting by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val sortedTracks = remember(tracks, sort) { sort.sort(tracks.orEmpty()) }
+    val shown = remember(sortedTracks, find) {
+        sortedTracks.filter { com.music.spotui.ui.components.matchesFind(find, it.title, it.artist, it.album) }
+    }
+    fun exitSelection() {
+        selecting = false
+        selectedIds = emptySet()
+    }
+    fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+    LaunchedEffect(tracks) {
+        val valid = tracks?.mapTo(HashSet()) { it.id } ?: return@LaunchedEffect
+        if (selectedIds.any { it !in valid }) selectedIds = selectedIds.filterTo(HashSet()) { it in valid }
+        if (valid.isEmpty() && selecting) exitSelection()
+    }
+    val deleteController = rememberLocalFileDeleteController(
+        containerColor = tone(0xFF242424),
+        titleColor = AppText,
+        bodyColor = AppMuted,
+    ) { result ->
+        tracks = result.remainingTracks
+        val stillThere = result.remainingTracks.mapTo(HashSet()) { it.id }
+        if (!result.cancelled && result.failedCount == 0) {
+            exitSelection()
+        } else {
+            selectedIds = selectedIds.filterTo(HashSet()) { it in stillThere }
+            if (selectedIds.isEmpty()) selecting = false
+        }
+    }
+    BackHandler(enabled = selecting) { if (!deleteController.isDeleting()) exitSelection() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok; askedOnce = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = LocalMusic.hasPermission(context) }
-    LaunchedEffect(granted) { if (granted) tracks = LocalMusic.tracks(context, refresh = true) }
+    LaunchedEffect(granted) {
+        if (granted) {
+            val loaded = LocalMusic.tracks(context, refresh = true)
+            tracks = loaded
+            com.music.spotui.data.local.LocalLibraryBridge.updateFromTracks(loaded)
+        }
+    }
 
     val np by SongPlayer.nowPlaying
     val playingLocal = LocalPlayer.active.value
     var adding by remember { mutableStateOf<LocalTrack?>(null) }
     adding?.let { t -> AddLocalToPlaylistSheet(t, onDismiss = { adding = null }) }
+    if (sorting) LocalSortSheet(
+        current = sort,
+        onSelect = { chosen ->
+            sort = chosen
+            LocalSortPref.save(context, chosen)
+            sorting = false
+        },
+        onDismiss = { sorting = false },
+    )
     var choosingFolders by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (choosingFolders) LocalFoldersSheet(
-        onChanged = { scope.launch { tracks = LocalMusic.tracks(context) } },
+        onChanged = {
+            scope.launch {
+                val loaded = LocalMusic.tracks(context)
+                tracks = loaded
+                com.music.spotui.data.local.LocalLibraryBridge.updateFromTracks(loaded)
+            }
+        },
         onDismiss = { choosingFolders = false },
     )
 
@@ -111,7 +176,10 @@ fun LocalFilesScreen(navController: NavController) {
                 subtitle = stringResource(R.string.local_files_none_subtitle),
                 button = null,
             ) {}
-            else -> LazyColumn(Modifier.fillMaxSize()) {
+            else -> LazyColumn(
+                Modifier.padding(bottom = if (selecting) com.music.spotui.ui.components.bottomBarsSpace() + 84.dp else 0.dp)
+                    .fillMaxSize(),
+            ) {
                 item {
                     Column(
                         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(headerTint(Color(0xFF2E5C46), 0f), AppBackground)))
@@ -129,27 +197,32 @@ fun LocalFilesScreen(navController: NavController) {
                             modifier = Modifier.padding(top = 4.dp))
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.OutlinedButton(
-                                onClick = { choosingFolders = true },
+                                onClick = { if (!selecting) choosingFolders = true },
+                                enabled = !selecting,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF7F7F7F)),
                             ) { Text(stringResource(R.string.local_folders_button), color = AppText, fontSize = 13.sp) }
                             Spacer(Modifier.weight(1f))
-                            Icon(painterResource(R.drawable.ic_player_shuffle), stringResource(R.string.play_mode_item_shuffle_title), tint = AppText,
-                                modifier = Modifier.size(28.dp).pressable { tracks?.let { if (it.isNotEmpty()) LocalPlayer.play(it, it.indices.random(), shuffle = true) } })
-                            Spacer(Modifier.width(20.dp))
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(56.dp)
-                                    .pressable(0.92f) {
-                                        when {
-                                            playingLocal && SongPlayer.isPlaying() -> SongPlayer.pause()
-                                            playingLocal -> SongPlayer.play()
-                                            else -> tracks?.let { LocalPlayer.play(it, 0) }
+                            if (!selecting) {
+                                Icon(painterResource(R.drawable.ic_player_shuffle), stringResource(R.string.play_mode_item_shuffle_title), tint = AppText,
+                                    modifier = Modifier.size(28.dp).pressable { if (sortedTracks.isNotEmpty()) LocalPlayer.play(sortedTracks, sortedTracks.indices.random(), shuffle = true, continues = true) })
+                                Spacer(Modifier.width(20.dp))
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(56.dp)
+                                        .pressable(0.92f) {
+                                            when {
+                                                playingLocal && SongPlayer.isPlaying() -> SongPlayer.pause()
+                                                playingLocal -> SongPlayer.play()
+                                                sortedTracks.isNotEmpty() -> LocalPlayer.play(sortedTracks, 0, continues = true)
+                                            }
                                         }
-                                    }
-                                    .clip(CircleShape).background(com.music.spotui.ui.theme.AppAccent),
-                            ) {
-                                com.music.spotui.ui.components.PlayPauseIcon(playingLocal && SongPlayer.isPlaying(),
-                                    stringResource(R.string.content_description_play_button), tint = Color.Black, modifier = Modifier.size(26.dp))
+                                        .clip(CircleShape).background(com.music.spotui.ui.theme.AppAccent),
+                                ) {
+                                    com.music.spotui.ui.components.PlayPauseIcon(playingLocal && SongPlayer.isPlaying(),
+                                        stringResource(R.string.content_description_play_button), tint = Color.Black, modifier = Modifier.size(26.dp))
+                                }
+                            } else {
+                                Spacer(Modifier.height(56.dp))
                             }
                         }
                     }
@@ -158,18 +231,118 @@ fun LocalFilesScreen(navController: NavController) {
                     com.music.spotui.ui.components.FindInListField(find, { find = it }, stringResource(R.string.local_files_find_hint),
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
-                val shown = tracks.orEmpty().filter { com.music.spotui.ui.components.matchesFind(find, it.title, it.artist, it.album) }
+                item(key = "sort") {
+                    if (selecting) {
+                        val allShownSelected = shown.isNotEmpty() && shown.all { it.id in selectedIds }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(tone(0xFF1F1F1F))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "${selectedIds.size} selected",
+                                color = AppText,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = if (allShownSelected) "Clear" else "Select all",
+                                color = AppAccent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !deleteController.isDeleting()) {
+                                        selectedIds = if (allShownSelected) emptySet() else shown.mapTo(HashSet()) { it.id }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Cancel",
+                                color = AppMuted,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !deleteController.isDeleting()) { exitSelection() }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.pressable(0.96f) { sorting = true }.padding(vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Default.SwapVert, contentDescription = null, tint = AppText, modifier = Modifier.size(18.dp))
+                                Text(stringResource(localTrackSortLabel(sort)), color = AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 6.dp))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (sortedTracks.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(tone(0xFF242424))
+                                        .pressable(0.96f) { selecting = true }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Checklist, contentDescription = null, tint = AppText, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Modify Files", color = AppText, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
                 if (shown.isEmpty() && find.isNotBlank()) item(key = "find-empty") {
                     com.music.spotui.ui.components.FindInListEmpty(stringResource(R.string.assisted_curation_search_empty_view_no_result_title, find.trim()))
                 }
                 itemsIndexed(shown, key = { _, t -> t.id }) { _, t ->
-                    val current = playingLocal && np.uri == "local:${t.id}"
+                    val current = playingLocal && (np.uri == "local:${t.id}" || LocalPlayer.current()?.id == t.id)
+                    val subtitle = localTrackSubtitle(t, sort)
+                    val isSelected = selecting && t.id in selectedIds
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        // The whole folder plays from this song, even when the list is filtered.
-                        modifier = Modifier.fillMaxWidth().pressable(0.97f) { tracks?.let { all -> LocalPlayer.play(all, all.indexOf(t).coerceAtLeast(0)) } }
+                        // The whole folder plays from this song in the selected sort order, even when filtered.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (isSelected) AppAccent.copy(alpha = 0.12f) else Color.Transparent)
+                            .combinedClickable(
+                                enabled = !deleteController.isDeleting(),
+                                onClick = {
+                                    if (selecting) toggleSelection(t.id)
+                                    else LocalPlayer.play(sortedTracks, sortedTracks.indexOf(t).coerceAtLeast(0), continues = true)
+                                },
+                                onLongClick = {
+                                    if (!selecting) {
+                                        selecting = true
+                                        selectedIds = setOf(t.id)
+                                    } else {
+                                        toggleSelection(t.id)
+                                    }
+                                },
+                            )
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
+                        if (selecting) {
+                            LocalSelectionBadge(
+                                selected = isSelected,
+                                accent = AppAccent,
+                                borderColor = AppMuted,
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                        }
                         GlideImage(
                             model = t.artUri, contentDescription = null, contentScale = ContentScale.Crop,
                             loading = placeholder(R.drawable.placeholder), failure = placeholder(R.drawable.local_files_cover),
@@ -177,21 +350,44 @@ fun LocalFilesScreen(navController: NavController) {
                         )
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(t.title, color = if (current) com.music.spotui.ui.theme.AppAccent else AppText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (t.artist.isNotBlank()) Text(t.artist, color = AppMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (subtitle.isNotBlank()) Text(subtitle, color = AppMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.context_menu_add_to_playlist), tint = AppText,
-                            modifier = Modifier.size(24.dp).pressable(0.92f) { adding = t })
+                        if (!selecting) {
+                            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.context_menu_add_to_playlist), tint = AppText,
+                                modifier = Modifier.size(24.dp).pressable(0.92f) { adding = t })
+                        }
                     }
                 }
-                item { Spacer(Modifier.height(com.music.spotui.ui.components.bottomBarsSpace())) }
+                if (!selecting) item { Spacer(Modifier.height(com.music.spotui.ui.components.bottomBarsSpace())) }
             }
         }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.statusBarsPadding().padding(12.dp).size(40.dp).clip(CircleShape)
-                .background(AppBackground.copy(alpha = 0.4f)).pressable { navController.navigateUp() },
+                .background(AppBackground.copy(alpha = 0.4f)).pressable {
+                    if (selecting) {
+                        if (!deleteController.isDeleting()) exitSelection()
+                    } else {
+                        navController.navigateUp()
+                    }
+                },
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.accessibility_navigate_back), tint = AppText)
+        }
+        if (selecting) {
+            LocalDeleteBottomBar(
+                selectedCount = selectedIds.size,
+                deleting = deleteController.isDeleting(),
+                surfaceColor = tone(0xFF1F1F1F),
+                borderColor = AppText,
+                horizontalPadding = 16.dp,
+                bottomPadding = com.music.spotui.ui.components.bottomBarsSpace() + 8.dp,
+                onDelete = {
+                    val targets = sortedTracks.filter { it.id in selectedIds }
+                    deleteController.requestDelete(targets)
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
@@ -256,6 +452,61 @@ internal fun LocalFoldersSheet(onChanged: () -> Unit, onDismiss: () -> Unit) {
                             },
                             colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = AppAccent),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun localTrackSortLabel(sort: LocalTrackSort): Int = when (sort) {
+    LocalTrackSort.ALBUM -> R.string.track_sort_album
+    LocalTrackSort.ALPHABETICAL -> R.string.your_library_sort_order_alphabetical
+    LocalTrackSort.ARTIST -> R.string.track_sort_artist
+}
+
+internal fun localTrackSubtitle(track: LocalTrack, sort: LocalTrackSort): String {
+    val cleanArtist = track.artist.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+    val cleanAlbum = track.album.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+    return if (sort == LocalTrackSort.ALBUM && cleanAlbum != null) {
+        listOfNotNull(cleanArtist, cleanAlbum).joinToString(" · ")
+    } else {
+        cleanArtist.orEmpty()
+    }
+}
+
+/** "Sort by" sheet for Offline tracks: Album, Alphabetical, Artist. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun LocalSortSheet(
+    current: LocalTrackSort,
+    onSelect: (LocalTrackSort) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    com.music.spotui.ui.components.LookSheet(onDismissRequest = onDismiss, containerColor = tone(0xFF282828)) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.filter_and_sort_sort_section_title),
+                color = AppText,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            for (option in LocalTrackSort.entries) {
+                val selected = option == current
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { onSelect(option) }
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        stringResource(localTrackSortLabel(option)),
+                        color = if (selected) AppAccent else AppText,
+                        fontSize = 16.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = AppAccent, modifier = Modifier.size(20.dp))
                     }
                 }
             }

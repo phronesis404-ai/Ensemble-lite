@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement for Ensemble or Zeek DJ
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe the feature and how it helps your daily listening.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Any context or mockups?
+      description: Optional notes, screenshots, or related features.

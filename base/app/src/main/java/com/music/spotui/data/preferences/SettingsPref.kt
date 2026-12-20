@@ -514,3 +514,25 @@ object SongPipPref {
         prefs(c).edit().putBoolean(KEY, value).apply()
     }
 }
+
+/**
+ * "Enable nightly updates" (Settings > App / About, both looks): when on, the updater checks
+ * pre-release nightly builds as well as stable releases. Defaults on for users already running a
+ * nightly/beta build, and off for stable users. Turning it off switches back to stable releases
+ * so a tester on 1.2.0-nightly.X cleanly upgrades onto 1.2.0 once published.
+ */
+object NightlyUpdatesPref {
+    private const val KEY = "nightly_updates_enabled"
+    var on by androidx.compose.runtime.mutableStateOf(
+        runCatching {
+            prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, com.music.spotui.data.api.UpdateChecker.isBeta)
+        }.getOrDefault(false),
+    )
+        private set
+
+    fun set(c: Context, value: Boolean) {
+        on = value
+        prefs(c).edit().putBoolean(KEY, value).apply()
+        com.music.spotui.data.api.UpdateChecker.clearCache(c)
+    }
+}

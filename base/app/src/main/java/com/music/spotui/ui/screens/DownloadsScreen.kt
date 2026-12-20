@@ -113,7 +113,7 @@ fun DownloadsScreen(navController: NavController) {
     }
     fun play(index: Int, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
-        LocalPlayer.play(tracks.map(OfflineStore::toLocalTrack), index, shuffle = shuffle, context = title)
+        LocalPlayer.play(tracks.map(OfflineStore::toLocalTrack), index, shuffle = shuffle, context = title, continues = true)
     }
 
     Box(Modifier.fillMaxSize().background(AppBackground)) {

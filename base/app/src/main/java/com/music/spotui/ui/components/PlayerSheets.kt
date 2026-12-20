@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -502,6 +503,8 @@ private object JamLinks {
 @Composable
 fun SleepTimerSheet(onDismiss: () -> Unit) {
     val active = SongPlayer.sleepEndsAt.value != null
+    val djActive = com.music.spotui.zeek.ZeekSetStore.active.value
+    var windDownWithZeek by remember { mutableStateOf(djActive) }
     com.music.spotui.ui.components.LookSheet(onDismissRequest = onDismiss, containerColor = SheetColor) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
@@ -509,6 +512,26 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
                 color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            if (djActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { windDownWithZeek = !windDownWithZeek }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.zeek_wind_down_toggle),
+                        color = if (windDownWithZeek) Green else AppMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.Switch(
+                        checked = windDownWithZeek,
+                        onCheckedChange = { windDownWithZeek = it },
+                    )
+                }
+            }
             val endOfTrack = stringResource(R.string.context_menu_sleep_timer_end_of_track)
             val options = buildList {
                 for (m in listOf(5, 10, 15, 30, 45)) add(stringResource(R.string.sleep_minutes, m) to m)
@@ -521,7 +544,24 @@ fun SleepTimerSheet(onDismiss: () -> Unit) {
                     color = AppText, fontSize = 16.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { SongPlayer.setSleepTimer(minutes); onDismiss() }
+                        .clickable {
+                            SongPlayer.setSleepTimer(minutes)
+                            if (djActive && windDownWithZeek) {
+                                com.music.spotui.zeek.CustomVibeStore.selectCustom(null)
+                                com.music.spotui.zeek.ZeekSetStore.setVibe(
+                                    app.myspoti.automix.DjVibe.DESCEND,
+                                    startTrackId = SongPlayer.currentTrackId,
+                                )
+                                app.ensemble.zeekvoice.ZeekSpeechController.peek()?.speakEvent(
+                                    app.ensemble.zeekvoice.CommentaryContext(
+                                        trigger = app.ensemble.zeekvoice.CommentaryTrigger.SLEEP_WIND_DOWN,
+                                        sleepMinutes = minutes,
+                                        vibeName = "Descend",
+                                    ),
+                                )
+                            }
+                            onDismiss()
+                        }
                         .padding(horizontal = 20.dp, vertical = 14.dp),
                 )
             }
@@ -569,7 +609,7 @@ fun QueueSheet(contextName: String, onDismiss: () -> Unit) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.action_queue_label), color = AppText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     if (contextName.isNotBlank()) Row(modifier = Modifier.padding(top = 4.dp)) {
-                        Text(stringResource(R.string.playing_on), color = AppText.copy(alpha = 0.7f), fontSize = 14.sp)
+                        Text(stringResource(R.string.playing_from), color = AppText.copy(alpha = 0.7f), fontSize = 14.sp)
                         Text(contextName, color = AppText, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) {
@@ -617,8 +657,15 @@ fun QueueSheet(contextName: String, onDismiss: () -> Unit) {
                 QueueAction(Icons.Outlined.Timer, stringResource(R.string.np_content_desc_sleep_timer), SongPlayer.sleepEndsAt.value != null, Modifier.weight(1f)) {
                     showTimer = true
                 }
-                QueueAction(Icons.Filled.Equalizer, stringResource(R.string.zeek_queue_action), djActive, Modifier.weight(1f)) {
-                    com.music.spotui.zeek.ZeekSetActions.replaceQueue(Graph.app)
+                QueueAction(
+                    Icons.Rounded.GraphicEq,
+                    stringResource(R.string.zeek_queue_action),
+                    djActive,
+                    Modifier.weight(1f),
+                    busy = com.music.spotui.zeek.ZeekSetActions.building.value ||
+                        com.music.spotui.zeek.ZeekSetActions.queuing.value,
+                ) {
+                    com.music.spotui.zeek.ZeekSetActions.buildOrReplaceQueue(Graph.app)
                 }
             }
         }
@@ -1079,16 +1126,31 @@ private fun QueueSheetRow(
 }
 
 @Composable
-private fun QueueAction(icon: ImageVector, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun QueueAction(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    modifier: Modifier,
+    busy: Boolean = false,
+    onClick: () -> Unit,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(tone(0xFF3E3E3E))
-            .clickable(onClick = onClick)
+            .clickable(enabled = !busy, onClick = onClick)
             .padding(vertical = 10.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) Green else AppText, modifier = Modifier.size(26.dp))
+        if (busy) {
+            androidx.compose.material3.CircularProgressIndicator(
+                color = if (active) Green else AppText,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            Icon(icon, contentDescription = null, tint = if (active) Green else AppText, modifier = Modifier.size(26.dp))
+        }
         Spacer(Modifier.height(4.dp))
         Text(label, color = if (active) Green else AppText, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

@@ -100,6 +100,35 @@ object LocalPlaylists {
         if (left.isEmpty()) additions.remove(playlistId) else additions[playlistId] = left
     }
 
+    /** Removes every playlist reference to a deleted device file URI (local playlists and Spotify additions). */
+    fun removeUris(uris: Set<String>) {
+        if (uris.isEmpty()) return
+        synchronized(lock) {
+            ensureLoaded()
+            var changed = false
+            for (id in playlists.keys.toList()) {
+                val p = playlists[id] ?: continue
+                val kept = p.items.filterNot { it.uri in uris }
+                if (kept.size != p.items.size) {
+                    playlists[id] = p.copy(items = kept)
+                    changed = true
+                }
+            }
+            for (id in additions.keys.toList()) {
+                val list = additions[id] ?: continue
+                val kept = list.filterNot { it.uri in uris }
+                if (kept.size != list.size) {
+                    if (kept.isEmpty()) additions.remove(id) else additions[id] = kept
+                    changed = true
+                }
+            }
+            if (changed && ::file.isInitialized) {
+                runCatching { com.music.spotui.data.writeTextSafely(file, write()) }
+                    .onFailure { AppLog.d("local playlists not saved: ${it.message}") }
+            }
+        }
+    }
+
     private fun update(change: () -> Unit) {
         synchronized(lock) {
             ensureLoaded()

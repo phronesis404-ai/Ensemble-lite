@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowCircleDown
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -39,6 +40,12 @@ fun DownloadBadge(status: OfflineStatus?, size: Dp = 16.dp, modifier: Modifier =
             Icon(Icons.Default.ArrowDownward, stringResource(R.string.download_badge_downloaded_content_description),
                 tint = Color.Black, modifier = Modifier.size(size * 0.7f))
         }
+        is OfflineStatus.LocalLibrary -> Icon(
+            Icons.Rounded.OfflinePin,
+            stringResource(R.string.local_offline_badge_cd),
+            tint = Green,
+            modifier = modifier.size(size),
+        )
         OfflineStatus.Queued -> Icon(Icons.Outlined.ArrowCircleDown,
             stringResource(R.string.download_badge_downloading_content_description),
             tint = AppText.copy(alpha = 0.5f), modifier = modifier.size(size))
@@ -60,15 +67,23 @@ fun DownloadBadge(status: OfflineStatus?, size: Dp = 16.dp, modifier: Modifier =
 @Composable
 fun DownloadListButton(
     downloaded: Int, total: Int, busy: Boolean, kept: Boolean, modifier: Modifier = Modifier,
+    /** True when every track is already available from the user's Local Library (no app download to delete). */
+    allLocalLibrary: Boolean = false,
     /** The square that answers the finger, the 28 dp glyph centred in it. */
     touch: androidx.compose.ui.unit.Dp = 28.dp,
     onClick: () -> Unit,
 ) {
-    // A downloaded list shows the bin (tap = stop keeping it); its progress while songs arrive.
+    // A downloaded list shows the bin (tap = stop keeping it); all-local shows an offline pin (never deletes user files).
     val all = kept && !busy
     Box(contentAlignment = Alignment.Center, modifier = modifier.size(maxOf(touch, 28.dp)).pressable(0.92f, onClick = onClick)
         .wrapContentSize().size(28.dp)) {
         when {
+            allLocalLibrary && !busy && !kept -> Icon(
+                Icons.Rounded.OfflinePin,
+                stringResource(R.string.local_offline_badge_cd),
+                tint = Green,
+                modifier = Modifier.size(28.dp),
+            )
             all -> Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.context_menu_undownload),
                 tint = AppText.copy(alpha = 0.8f), modifier = Modifier.size(28.dp))
             busy -> DownloadBadge(OfflineStatus.Downloading(if (total > 0) downloaded.toFloat() / total else -1f), size = 24.dp)

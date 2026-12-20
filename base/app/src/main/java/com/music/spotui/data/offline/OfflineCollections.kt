@@ -90,11 +90,21 @@ object OfflineCollections {
         refreshAll(context, force = true)
     }
 
-    /** Download a song on its own. */
+    /** Download a song on its own (skips duplicates already in the user's Local Library). */
     fun downloadSong(song: SongsModel, quality: com.music.spotui.data.preferences.DownloadQuality? = null) {
         // Episodes have no track id and their own downloader (PodcastDownloader): sending one
         // here would only be dropped, or worse, hit the track download path.
         if (song.spotifyTrackId.isBlank() || episodeKeyOf(song) != null) return
+        if (com.music.spotui.data.local.LocalLibraryBridge.localMatch(song) != null) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(
+                    Graph.app,
+                    Graph.app.getString(app.myspoti.engine.R.string.local_offline_skipped_all),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+            return
+        }
         // Kept only when the download can start: otherwise it would show as downloaded with no file.
         if (!OfflineDownloader.ready()) return
         synchronized(lock) { singles += song.spotifyTrackId }
@@ -114,11 +124,25 @@ object OfflineCollections {
         return true
     }
 
-    /** Download a list as a whole, and keep it in step from now on. */
+    /** Download a list as a whole, and keep it in step from now on (skipping songs already in Local Library). */
     fun download(page: ContextPageModel, quality: com.music.spotui.data.preferences.DownloadQuality? = null) {
         // An episode in a list is not a track: it stays out of the collection, and the
         // list download never enqueues it (its own menu row is the way to download an episode).
-        val ids = page.tracks.map { it.spotifyTrackId }.filter { it.isNotBlank() && !isEpisodeKey(it) }.toSet()
+        val eligible = page.tracks
+            .filter { it.spotifyTrackId.isNotBlank() && !isEpisodeKey(it.spotifyTrackId) }
+            .distinctBy { it.spotifyTrackId }
+        val needDownload = eligible.filter { com.music.spotui.data.local.LocalLibraryBridge.localMatch(it) == null }
+        if (eligible.isNotEmpty() && needDownload.isEmpty()) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(
+                    Graph.app,
+                    Graph.app.getString(app.myspoti.engine.R.string.local_offline_collection_all, eligible.size),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+            return
+        }
+        val ids = needDownload.map { it.spotifyTrackId }.toSet()
         // Marked downloaded only when the download can start (downloads on, a download extension).
         if (!OfflineDownloader.ready()) return
         collections[page.uri] = OfflineCollection(page.uri, page.type, page.name, ids, System.currentTimeMillis(), quality?.name.orEmpty())
@@ -156,7 +180,11 @@ object OfflineCollections {
         collections[page.uri] = c.copy(name = page.name, trackIds = ids, syncedAt = System.currentTimeMillis())
         save()
         keepPage(page)
-        val missing = songs.filter { !OfflineStore.isDownloaded(it.spotifyTrackId) && OfflineStore.status[it.spotifyTrackId] == null }
+        val missing = songs.filter {
+            !OfflineStore.isDownloaded(it.spotifyTrackId) &&
+                OfflineStore.status[it.spotifyTrackId] == null &&
+                com.music.spotui.data.local.LocalLibraryBridge.localMatch(it) == null
+        }
         if (missing.isNotEmpty()) OfflineDownloader.enqueue(missing, com.music.spotui.data.preferences.DownloadQuality.saved(c.quality), auto = true)
         gone.filterNot { isKept(it) || isEpisodeKey(it) }.forEach { OfflineDownloader.remove(it) }
         if (missing.isNotEmpty() || gone.isNotEmpty()) Log.i(TAG, "${page.name}: +${missing.size} -${gone.size}")

@@ -205,7 +205,7 @@ class GitHubTest {
         assertEquals("new/ext", GitHub.repoOf("https://codeload.github.com/new/ext/zip/refs/heads/main"))
         assertNull(GitHub.repoOf("https://objects.githubusercontent.com/x/y"))
         val report = GitHub.reportUrl("a.b.c", "1.0", "me/ext", "ff")
-        assertTrue(report.startsWith("https://github.com/kota-zo/myspoti-extensions/issues/new?template=report-extension.yml&labels=report&title=Report%3A%20a.b.c&extension=a.b.c&version=1.0"))
+        assertTrue(report.startsWith("https://github.com/phronesis404-ai/ensemble-extensions/issues/new?template=report-extension.yml&labels=report&title=Report%3A%20a.b.c&extension=a.b.c&version=1.0"))
         assertTrue(report.endsWith("&source=https%3A%2F%2Fgithub.com%2Fme%2Fext&sha256=ff"))
         assertFalse(report.contains(' '))
     }

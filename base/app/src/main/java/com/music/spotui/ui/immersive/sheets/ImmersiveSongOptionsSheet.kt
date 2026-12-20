@@ -161,8 +161,83 @@ fun ImmersiveSongOptionsSheet(
                 onOpenQueue()
             }
         }
-        val offline = com.music.spotui.data.offline.OfflineStore.statusOf(downloadKey)
-        when {
+        val localVer = com.music.spotui.data.local.LocalLibraryBridge.version
+        val localMatch = remember(song.spotifyTrackId, song.title, song.singer, song.album, song.durationMs, localVer) {
+            if (episodeKey != null) null else com.music.spotui.data.local.LocalLibraryBridge.localMatch(song)
+        }
+        val localInfo = localMatch?.let { com.music.spotui.data.local.LocalLibraryBridge.audioInfo(context, it.track) }
+        val offline = com.music.spotui.data.offline.OfflineStore.statusOf(song)
+        if (localMatch != null && offline != com.music.spotui.data.offline.OfflineStatus.Done) {
+            val spec = buildList {
+                localInfo?.summaryLabel()?.takeIf(String::isNotBlank)?.let(::add)
+                localMatch.track.sizeBytes.takeIf { it > 0L }?.let {
+                    add(android.text.format.Formatter.formatShortFileSize(context, it))
+                }
+            }.joinToString(" · ")
+            ImmersiveSheetRow(
+                null,
+                stringResource(R.string.local_offline_available_title),
+                value = spec.ifBlank { null },
+                leading = { DownloadBadge(offline, size = 22.dp) },
+            ) {
+                toast(context.getString(R.string.local_offline_untouched_toast))
+            }
+            val choice = com.music.spotui.data.local.LocalLibraryBridge.trackChoice(context, song.spotifyTrackId)
+            val choiceLabel = stringResource(
+                when (choice) {
+                    com.music.spotui.data.local.LocalSourceChoice.AUTO -> R.string.local_offline_source_auto
+                    com.music.spotui.data.local.LocalSourceChoice.LOCAL -> R.string.local_offline_source_local
+                    com.music.spotui.data.local.LocalSourceChoice.STREAMING -> R.string.local_offline_source_streaming
+                },
+            )
+            ImmersiveSheetRow(
+                Icons.Rounded.GraphicEq,
+                stringResource(R.string.local_offline_source_title),
+                value = choiceLabel,
+            ) {
+                val next = when (choice) {
+                    com.music.spotui.data.local.LocalSourceChoice.AUTO -> com.music.spotui.data.local.LocalSourceChoice.LOCAL
+                    com.music.spotui.data.local.LocalSourceChoice.LOCAL -> com.music.spotui.data.local.LocalSourceChoice.STREAMING
+                    com.music.spotui.data.local.LocalSourceChoice.STREAMING -> com.music.spotui.data.local.LocalSourceChoice.AUTO
+                }
+                com.music.spotui.data.local.LocalLibraryBridge.setTrackChoice(context, song.spotifyTrackId, next)
+                val nextLabel = context.getString(
+                    when (next) {
+                        com.music.spotui.data.local.LocalSourceChoice.AUTO -> R.string.local_offline_source_auto
+                        com.music.spotui.data.local.LocalSourceChoice.LOCAL -> R.string.local_offline_source_local
+                        com.music.spotui.data.local.LocalSourceChoice.STREAMING -> R.string.local_offline_source_streaming
+                    },
+                )
+                val offlineNow = !com.music.spotui.data.offline.OfflineStore.isOnline(context)
+                val dataSaverNow = com.music.spotui.data.DataSaver.active
+                if (next == com.music.spotui.data.local.LocalSourceChoice.STREAMING && (offlineNow || dataSaverNow)) {
+                    toast(context.getString(R.string.local_offline_source_switched, "$nextLabel (playing local while offline)"))
+                } else {
+                    toast(context.getString(R.string.local_offline_source_switched, nextLabel))
+                }
+                if (nowPlaying && song.spotifyTrackId.isNotBlank()) {
+                    val isPlayingLocal = com.music.spotui.di.LocalPlayer.active.value
+                    val posMs = if (isPlayingLocal) com.music.spotui.di.LocalPlayer.position() else SongPlayer.getCurrentPosition()
+                    val wantLocal = com.music.spotui.data.local.LocalLibraryBridge.shouldPlayLocal(
+                        context,
+                        song,
+                        offline = offlineNow,
+                        dataSaver = dataSaverNow,
+                    )
+                    if (wantLocal && !isPlayingLocal) {
+                        com.music.spotui.di.LocalPlayer.play(listOf(localMatch.track), 0, context = song.album, startMs = posMs, continues = true)
+                    } else if (!wantLocal && isPlayingLocal) {
+                        val streamUri = if (song.url.startsWith("spotify:") || song.url.startsWith("http")) {
+                            song.url
+                        } else {
+                            "spotify:track:${song.spotifyTrackId}"
+                        }
+                        com.music.spotui.di.LocalPlayer.stop()
+                        SongPlayer.playSong(streamUri, context = context, positionMs = posMs, askExtensions = false, spotifyFirst = true)
+                    }
+                }
+            }
+        } else when {
             offline == com.music.spotui.data.offline.OfflineStatus.Done -> ImmersiveSheetRow(
                 null, stringResource(R.string.context_menu_undownload),
                 leading = { DownloadBadge(offline, size = 22.dp) },
