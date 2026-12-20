@@ -15,7 +15,9 @@ sealed class Routes(
     object Library : Routes(icon = R.drawable.ic_library_big, label = "Bibliothèque", route = "library", labelRes = R.string.navigationbar_musicappitems_yourlibrary_title)
     object Album : Routes(0, "Album", "album")
     object Player : Routes(0, "Player", "player")
-    object Zeek : Routes(0, "Zeek", "zeek")
+    /** EL — Unified intelligent radio experience (replaces separate YouRadio / Zeek DJ UI). */
+    object El : Routes(icon = R.drawable.el_dj_logo, label = "DJ", route = "el")
+    object Zeek : Routes(icon = R.drawable.el_dj_logo, label = "DJ", route = "zeek")
     object Artist : Routes(0, "Artist", "artist")
     object ArtistReleases : Routes(0, "ArtistReleases", "artistreleases")
     object Playlist : Routes(0, "Playlist", "playlist")
