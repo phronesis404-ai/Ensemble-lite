@@ -68,7 +68,9 @@ import androidx.navigation.NavHostController
 import app.myspoti.engine.R
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
+import com.music.spotui.di.AppShuffle
 import com.music.spotui.di.Graph
+import com.music.spotui.di.LocalPlayer
 import com.music.spotui.ui.navigation.Routes
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -236,8 +238,13 @@ fun ElRadioScreen(
                         shape = RoundedCornerShape(999.dp),
                         border = if (isDjStarted) BorderStroke(1.dp, accentColor) else null,
                         modifier = Modifier.clickable {
-                            isDjStarted = true
-                            onStartDj(session)
+                            isDjStarted = !isDjStarted
+                            if (isDjStarted) {
+                                onStartDj(session)
+                                if (!song.playingState.value) runCatching { LocalPlayer.resume() }
+                            } else {
+                                runCatching { LocalPlayer.pause() }
+                            }
                         },
                     ) {
                         Row(
@@ -358,14 +365,17 @@ fun ElRadioScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { isShuffle = !isShuffle }) {
+                    IconButton(onClick = {
+                        isShuffle = !isShuffle
+                        runCatching { AppShuffle.toggle(isShuffle) }
+                    }) {
                         Icon(
                             imageVector = Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
                             tint = if (isShuffle) accentColor else palette.onSurface.copy(alpha = 0.85f),
                         )
                     }
-                    IconButton(onClick = { /* Previous track */ }) {
+                    IconButton(onClick = { runCatching { LocalPlayer.previousItem() } }) {
                         Icon(
                             imageVector = Icons.Rounded.SkipPrevious,
                             contentDescription = "Previous",
@@ -379,7 +389,12 @@ fun ElRadioScreen(
                         color = accentColor.copy(alpha = 0.92f),
                         modifier = Modifier
                             .size(56.dp)
-                            .clickable { onTogglePlayPause() },
+                            .clickable {
+                                runCatching {
+                                    if (isPlaying) LocalPlayer.pause() else LocalPlayer.resume()
+                                }
+                                onTogglePlayPause()
+                            },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -390,7 +405,7 @@ fun ElRadioScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { /* Next track */ }) {
+                    IconButton(onClick = { runCatching { LocalPlayer.next() } }) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next",
