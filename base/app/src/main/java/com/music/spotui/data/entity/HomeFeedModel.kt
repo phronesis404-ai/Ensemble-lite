@@ -66,9 +66,9 @@ fun homeShortcuts(
         feedEmpty || (facet.isNotEmpty() && !facet.startsWith("music")) -> null
         else -> emptyList<HomeItem>().withLikedFirst(likedName)
     } ?: return null
-    // Zeek and YouRadio sit side by side as native destinations in the existing shortcut grid,
-    // appended after Spotify's / user's existing shortcuts so none are displaced.
-    return shortcuts + listOf(HomeItem.Zeek(name = zeekName), HomeItem.YouRadio(name = youRadioName))
+    // Unified EL / DJ destination sits in the existing shortcut grid, replacing separate
+    // Zeek and YouRadio tiles so only one DJ entry point is shown on Home.
+    return shortcuts + listOf(HomeItem.Zeek(name = zeekName))
 }
 
 /**
