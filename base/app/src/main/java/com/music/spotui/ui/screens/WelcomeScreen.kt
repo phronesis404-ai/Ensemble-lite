@@ -95,7 +95,7 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                 Image(
                     // painterResource cannot inflate the bitmap-wrapper XML used by Android's launcher icon.
                     // Load its underlying PNG directly so the welcome screen works on a fresh install.
-                    painter = painterResource(R.drawable.ensemble_mark_green),
+                    painter = painterResource(R.drawable.ensemble_c0_logo),
                     contentDescription = null,
                     modifier = Modifier
                         .size(120.dp)
