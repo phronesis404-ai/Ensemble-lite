@@ -116,7 +116,7 @@ fun ElRadioScreen(
     } else {
         song.queue.value
             .filter { it.id != currentId }
-            .map { ElUpNextItem(id = it.id, title = it.title, artist = it.singer, coverUrl = it.coverUri) }
+            .map { ElUpNextItem(id = it.id.toString(), title = it.title, artist = it.singer, coverUrl = it.coverUri) }
     }
 
     val topColor by animateColorAsState(
