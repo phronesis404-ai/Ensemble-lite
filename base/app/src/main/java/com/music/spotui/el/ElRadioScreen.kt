@@ -103,9 +103,19 @@ fun ElRadioScreen(
     val coverUrl = song.coverUri.value
 
     var session by remember { mutableStateOf(ElSessionState()) }
+    var isDjStarted by remember { mutableStateOf(false) }
     var isLiked by remember { mutableStateOf(false) }
     var isShuffle by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0.56f) }
+
+    val currentId = song.songId.value
+    val liveUpNext = if (upNext.isNotEmpty()) {
+        upNext
+    } else {
+        song.queue.value
+            .filter { it.id != currentId }
+            .map { ElUpNextItem(id = it.id, title = it.title, artist = it.singer, coverUrl = it.coverUri) }
+    }
 
     val topColor by animateColorAsState(
         targetValue = palette.backgroundTop,
@@ -216,10 +226,39 @@ fun ElRadioScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Continuous discovery",
+                        text = if (isDjStarted) "Continuous discovery · Active" else "Continuous discovery",
                         color = palette.muted,
                         fontSize = 13.sp,
                     )
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        color = if (isDjStarted) accentColor.copy(alpha = 0.22f) else accentColor,
+                        shape = RoundedCornerShape(999.dp),
+                        border = if (isDjStarted) BorderStroke(1.dp, accentColor) else null,
+                        modifier = Modifier.clickable {
+                            isDjStarted = true
+                            onStartDj(session)
+                        },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isDjStarted) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isDjStarted) "DJ Active" else "Start DJ",
+                                tint = if (isDjStarted) accentColor else Color(0xFF0A141E),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = if (isDjStarted) "DJ Active" else "Start DJ",
+                                color = if (isDjStarted) accentColor else Color(0xFF0A141E),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -559,7 +598,7 @@ fun ElRadioScreen(
         }
         Spacer(Modifier.height(8.dp))
 
-        if (upNext.isEmpty()) {
+        if (liveUpNext.isEmpty()) {
             Text(
                 text = "Your DJ is queuing up the next tracks.",
                 color = palette.muted,
@@ -567,7 +606,7 @@ fun ElRadioScreen(
                 modifier = Modifier.padding(vertical = 8.dp),
             )
         } else {
-            upNext.take(4).forEach { item ->
+            liveUpNext.take(4).forEach { item ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
