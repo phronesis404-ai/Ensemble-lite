@@ -275,7 +275,7 @@
         <receiver
             android:name="com.music.spotui.widget.ZeekDjWidget"
             android:exported="false"
-            android:label="Zeek DJ">
+            android:label="El DJ">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -288,7 +288,7 @@
             android:name="com.music.spotui.zeek.ZeekTileService"
             android:exported="true"
             android:icon="@drawable/msp_ic_notification"
-            android:label="Zeek DJ"
+            android:label="El DJ"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

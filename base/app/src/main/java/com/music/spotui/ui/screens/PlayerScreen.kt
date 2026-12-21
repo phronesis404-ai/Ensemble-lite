@@ -946,7 +946,7 @@ private fun contextDisplayName(np: SongPlayer.NowPlaying, fallbackName: String):
 /** The list name both the header and the queue sheet show (B26). */
 private fun playerContextName(playerViewModel: PlayerViewModel): String =
     when {
-        com.music.spotui.zeek.ZeekSetStore.active.value -> "Zeek DJ"
+        com.music.spotui.zeek.ZeekSetStore.active.value -> "El DJ"
         com.music.spotui.youradio.YouRadioController.state.value.active ->
             com.music.spotui.youradio.YouRadioController.state.value.activeStationType.displayName
         else -> contextDisplayName(SongPlayer.nowPlaying.value, playerViewModel.currentSongAlbum.value)
@@ -955,7 +955,7 @@ private fun playerContextName(playerViewModel: PlayerViewModel): String =
 /** "Lecture à partir de <type>" + context name, or the queue (like the official app). */
 @Composable
 private fun playingFromLabels(np: SongPlayer.NowPlaying, fallbackName: String): Pair<String, String> {
-    if (com.music.spotui.zeek.ZeekSetStore.active.value) return "PLAYING FROM DJ" to "Zeek DJ"
+    if (com.music.spotui.zeek.ZeekSetStore.active.value) return "PLAYING FROM DJ" to "El"
     val radioState = com.music.spotui.youradio.YouRadioController.state.value
     if (radioState.active) return "PLAYING FROM YOURADIO" to radioState.activeStationType.displayName
     if (np.provider == "queue") return stringResource(R.string.context_type_description_play_queue) to ""
@@ -1263,7 +1263,7 @@ fun PlayerInfo(
                             if (djActive) {
                                 app.ensemble.zeekvoice.ZeekSpeechController.peek()?.stop()
                                 com.music.spotui.zeek.ZeekSetStore.setActive(false)
-                                android.widget.Toast.makeText(djCtx, "Zeek DJ off", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(djCtx, "El off", android.widget.Toast.LENGTH_SHORT).show()
                             } else {
                                 com.music.spotui.zeek.ZeekSetActions.buildOrReplaceQueue(djCtx)
                             }
