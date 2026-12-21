@@ -74,7 +74,7 @@ import com.music.spotui.di.AppShuffle
 import com.music.spotui.di.Graph
 import com.music.spotui.di.LocalPlayer
 import com.music.spotui.ui.navigation.Routes
-import com.music.spotui.zeek.DjVibe
+import app.myspoti.automix.DjVibe
 import com.music.spotui.zeek.ZeekSetStore
 import com.music.spotui.zeek.ZeekViewModel
 import kotlin.math.abs
