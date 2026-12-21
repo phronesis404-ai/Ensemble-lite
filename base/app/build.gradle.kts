@@ -50,7 +50,7 @@ android {
     // "-beta" / "-nightly" as in UpdateChecker.isBeta: one predicate for channel, label and log stripping.
     val beta = findProperty("appVersionName") == null || version.contains("-beta") || version.contains("-nightly")
     defaultConfig {
-        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemble.dev"
+        applicationId = if (automixLab) "app.ensemble.automixlab" else "app.ensemblec0.dev"
         manifestPlaceholders["appLabel"] = if (automixLab) "Ensemble Mix Lab" else "Ensemble"
         // The adb command line (com.music.spotui.cli): betas and debug builds only.
         manifestPlaceholders["cliEnabled"] = beta.toString()
