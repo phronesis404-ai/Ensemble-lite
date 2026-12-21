@@ -1225,7 +1225,7 @@ private fun RowScope.PlayerCredits(
                 ?.displayName?.takeIf { it.isNotBlank() }
                 ?: com.music.spotui.zeek.ZeekSetStore.vibe.value.displayName
             Text(
-                text = "Zeek DJ · $vibeLabel",
+                text = "El · $vibeLabel",
                 style = Immersive.Caption.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = tint.copy(alpha = 0.9f),
                 maxLines = 1,
@@ -1321,7 +1321,7 @@ private fun RowScope.PlayerCredits(
                 if (djActive) {
                     app.ensemble.zeekvoice.ZeekSpeechController.peek()?.stop()
                     com.music.spotui.zeek.ZeekSetStore.setActive(false)
-                    android.widget.Toast.makeText(context, "Zeek DJ off", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, "El off", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     com.music.spotui.zeek.ZeekSetActions.buildOrReplaceQueue(context)
                 }
