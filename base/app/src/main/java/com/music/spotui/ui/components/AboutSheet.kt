@@ -58,7 +58,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp)) {
                 Image(
                     // painterResource cannot inflate the bitmap-wrapper XML used by Android's launcher icon.
-                    painterResource(R.drawable.ensemble_mark_green), contentDescription = null,
+                    painterResource(R.drawable.ensemble_c0_logo), contentDescription = null,
                     modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(tone(0xFF121212)),
                 )
                 Column(Modifier.padding(start = 14.dp)) {
