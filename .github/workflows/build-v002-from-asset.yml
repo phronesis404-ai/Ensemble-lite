@@ -1,0 +1,102 @@
+name: Build v0.0.2-nightly from Release Asset
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-from-asset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.0 build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Download and extract Ensemble-C0-EL-engine-source.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p src-v2
+          gh release download v0.0.2-nightly \
+            --repo "$REPOSITORY" \
+            --pattern "Ensemble-C0-EL-engine-source.zip" \
+            --dir src-v2
+          unzip -q src-v2/Ensemble-C0-EL-engine-source.zip -d src-v2/unpacked
+          # Locate directory containing gradlew
+          GRADLE_DIR="$(dirname "$(find src-v2/unpacked -maxdepth 4 -name gradlew -print -quit)")"
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+          echo "Detected Gradle directory: $GRADLE_DIR"
+          chmod +x "$GRADLE_DIR/gradlew"
+
+      - name: Decode signing keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            mkdir -p "$GRADLE_DIR/keystore"
+            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$GRADLE_DIR/keystore/release.p12"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APKs
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          cd "$GRADLE_DIR"
+          VERSION="0.0.2-nightly.${RUN_NUMBER}"
+          VERSION_CODE="$((2000 + RUN_NUMBER))"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          ./gradlew :app:assembleRelease \
+            -PappVersionName="$VERSION" \
+            -PappVersionCode="$VERSION_CODE"
+
+      - name: Package, sign, verify, and upload to v0.0.2-nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          mkdir -p release-apks
+          for pair in "arm64-v8a:ARMv8" "armeabi-v7a:ARMv7" "universal:universal"; do
+            abi="${pair%%:*}"
+            label="${pair##*:}"
+            source="$GRADLE_DIR/app/build/outputs/apk/release/app-${abi}-release.apk"
+            if [[ ! -f "$source" ]]; then
+              source="$GRADLE_DIR/app/build/outputs/apk/release/app-${abi}-release-unsigned.apk"
+            fi
+            test -f "$source" || { echo "Missing APK: $source" >&2; exit 1; }
+            target="release-apks/Ensemble-C0-${VERSION}-${label}.apk"
+            if [[ "${SIGNED:-false}" == "true" ]]; then
+              "$apksigner" sign \
+                --ks "$GRADLE_DIR/keystore/release.p12" \
+                --ks-type PKCS12 \
+                --ks-pass "env:KEYSTORE_PASSWORD" \
+                --key-pass "env:KEYSTORE_PASSWORD" \
+                --out "$target" \
+                "$source"
+              "$apksigner" verify "$target"
+            else
+              cp "$source" "$target"
+            fi
+          done
+          gh release upload v0.0.2-nightly --repo "$REPOSITORY" --clobber release-apks/*.apk
