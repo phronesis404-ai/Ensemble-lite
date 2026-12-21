@@ -59,11 +59,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import app.myspoti.engine.R
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -72,6 +74,9 @@ import com.music.spotui.di.AppShuffle
 import com.music.spotui.di.Graph
 import com.music.spotui.di.LocalPlayer
 import com.music.spotui.ui.navigation.Routes
+import com.music.spotui.zeek.DjVibe
+import com.music.spotui.zeek.ZeekSetStore
+import com.music.spotui.zeek.ZeekViewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -99,15 +104,17 @@ fun ElRadioScreen(
     onStartDj: (ElSessionState) -> Unit = {},
     onTogglePlayPause: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val zeekVm: ZeekViewModel = viewModel()
     val song = Graph.currentSongState
     val title = song.title.value.ifBlank { "Nothing playing" }
-    val artist = song.singer.value.ifBlank { "Tap Your DJ to start" }
+    val artist = song.singer.value.ifBlank { "Tap Start DJ to begin" }
     val coverUrl = song.coverUri.value
 
     var session by remember { mutableStateOf(ElSessionState()) }
-    var isDjStarted by remember { mutableStateOf(false) }
+    val isDjStarted = ZeekSetStore.active.value
     var isLiked by remember { mutableStateOf(false) }
-    var isShuffle by remember { mutableStateOf(false) }
+    var isShuffle by remember { mutableStateOf(song.shuffle.value) }
     var progress by remember { mutableFloatStateOf(0.56f) }
 
     val currentId = song.songId.value
@@ -238,12 +245,11 @@ fun ElRadioScreen(
                         shape = RoundedCornerShape(999.dp),
                         border = if (isDjStarted) BorderStroke(1.dp, accentColor) else null,
                         modifier = Modifier.clickable {
-                            isDjStarted = !isDjStarted
-                            if (isDjStarted) {
+                            if (!isDjStarted) {
                                 onStartDj(session)
-                                if (!song.playingState.value) runCatching { LocalPlayer.resume() }
+                                zeekVm.startDjMode(context)
                             } else {
-                                runCatching { LocalPlayer.pause() }
+                                zeekVm.mixItUp(context)
                             }
                         },
                     ) {
@@ -259,7 +265,7 @@ fun ElRadioScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = if (isDjStarted) "DJ Active" else "Start DJ",
+                                text = if (isDjStarted) "Mix It Up" else "Start DJ",
                                 color = if (isDjStarted) accentColor else Color(0xFF0A141E),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -453,6 +459,7 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.CHILL)
+                    ZeekSetStore.setVibe(DjVibe.CHILL)
                     onMoodChanged(ElMoodPreset.CHILL, session.customVibe)
                 },
             )
@@ -465,6 +472,7 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.WORKOUT)
+                    ZeekSetStore.setVibe(DjVibe.WORKOUT)
                     onMoodChanged(ElMoodPreset.WORKOUT, session.customVibe)
                 },
             )
@@ -477,6 +485,7 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.ASCEND)
+                    ZeekSetStore.setVibe(DjVibe.ASCEND)
                     onMoodChanged(ElMoodPreset.ASCEND, session.customVibe)
                 },
             )
@@ -495,6 +504,7 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.DESCEND)
+                    ZeekSetStore.setVibe(DjVibe.DESCEND)
                     onMoodChanged(ElMoodPreset.DESCEND, session.customVibe)
                 },
             )
@@ -571,6 +581,7 @@ fun ElRadioScreen(
             value = session.discoveryLevel,
             onValueChange = {
                 session = session.copy(discoveryLevel = it)
+                ZeekSetStore.setDiscoveryBias(it.toDouble())
                 onDiscoveryChanged(it)
             },
             colors = SliderDefaults.colors(
