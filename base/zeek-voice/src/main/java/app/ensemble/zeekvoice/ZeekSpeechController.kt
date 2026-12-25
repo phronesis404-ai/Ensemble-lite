@@ -269,9 +269,40 @@ class ZeekSpeechController private constructor(
         }
     }
 
+    /**
+     * Speaks a caller-provided line with the active TTS provider and voice, independent of
+     * Zeek's own enabled flag and commentary policy. Used by other features (such as EL) that
+     * schedule their own commentary and volume. Non-blocking; never throws.
+     */
+    fun speakLine(text: String, volumeOverride: Float? = null) {
+        val prefs = VoicePrefsSnapshot(
+            enabled = repository.enabled.value,
+            provider = repository.provider.value,
+            style = repository.style.value,
+            rate = repository.rate.value,
+            pitch = repository.pitch.value,
+            allowFallback = repository.autoFallbackOnline.value,
+        )
+        val plan = SpeechLinePlanner.planDirect(text, volumeOverride, prefs) ?: return
+        enqueueSpeech(
+            text = plan.text,
+            provider = plan.provider,
+            style = plan.style,
+            allowFallback = plan.allowFallback,
+            effectiveRate = plan.rate,
+            effectivePitch = plan.pitch,
+            volumeOverride = plan.volumeOverride,
+        )
+    }
+
+    /** Adjusts the active speech output volume live without changing Zeek's saved preference. */
+    fun setOutputVolume(volume: Float) {
+        audioOutput.setVolume(volume)
+    }
+
     /** Policy-gated DJ, YouRadio, or playback commentary. Non-blocking; never throws. */
     fun speakEvent(context: CommentaryContext) {
-        if (!repository.enabled.value && context.trigger != CommentaryTrigger.TEST_PREVIEW) return
+        if (!SpeechLinePlanner.eventsAllowed(repository.enabled.value) && context.trigger != CommentaryTrigger.TEST_PREVIEW) return
         val effectiveContext = context.copy(
             isUserInteracting = context.isUserInteracting ||
                 policy.shouldSuppressForInteraction(lastUserInteractionAtMs, context.nowMs),
@@ -338,6 +369,9 @@ class ZeekSpeechController private constructor(
         allowFallback: Boolean,
         edgeSettingsOverride: EdgeTtsSettings? = null,
         eistSettingsOverride: EistTtsSettings? = null,
+        effectiveRate: Float? = null,
+        effectivePitch: Float? = null,
+        volumeOverride: Float? = null,
     ) {
         val cleanText = text.trim()
         if (cleanText.isEmpty()) return
@@ -345,9 +379,9 @@ class ZeekSpeechController private constructor(
         val seq = requestSeq.incrementAndGet()
         cancelCurrentWork()
 
-        val rate = (repository.rate.value * style.rateMultiplier)
+        val rate = effectiveRate ?: (repository.rate.value * style.rateMultiplier)
             .coerceIn(VoiceRepository.MIN_RATE, VoiceRepository.MAX_RATE)
-        val pitch = (repository.pitch.value * style.pitchMultiplier)
+        val pitch = effectivePitch ?: (repository.pitch.value * style.pitchMultiplier)
             .coerceIn(VoiceRepository.MIN_PITCH, VoiceRepository.MAX_PITCH)
 
         currentJob = scope.launch {
@@ -414,7 +448,7 @@ class ZeekSpeechController private constructor(
                 }
 
                 val sizeBytes = artifact.file.length()
-                val playback = audioOutput.playAudioFile(artifact.file, artifact.format)
+                val playback = audioOutput.playAudioFile(artifact.file, artifact.format, volumeOverride)
                 val errorDetail = playback.exceptionOrNull()?.let { err ->
                     val ct = artifact.contentType?.let { ", $it" }.orEmpty()
                     val detail = "${err.message ?: "Audio playback failed."} [${usedProvider.shortLabel}, ${artifact.format}, ${sizeBytes}B$ct]"

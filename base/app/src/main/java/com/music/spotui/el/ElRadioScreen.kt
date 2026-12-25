@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import app.myspoti.engine.R
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
@@ -74,17 +76,16 @@ import com.music.spotui.di.AppShuffle
 import com.music.spotui.di.Graph
 import com.music.spotui.di.LocalPlayer
 import com.music.spotui.ui.navigation.Routes
-import app.myspoti.automix.DjVibe
-import com.music.spotui.zeek.ZeekSetStore
-import com.music.spotui.zeek.ZeekViewModel
+import app.ensemble.el.ElQueueSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * EL — Your DJ in Ensemble C₀.
  *
- * Unified intelligent radio experience combining YouRadio's personalised discovery
- * with Zeek's room-reading musical coherence, styled to match the EL DJ mockup.
+ * EL — the autonomous DJ / radio feature inside Ensemble C⁰.
+ * Its own recommendation engine (the `:el` module) drives discovery, sessions and queue order.
+ * YouRadio and Zeek remain separate C⁰ features on their own routes.
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -105,23 +106,39 @@ fun ElRadioScreen(
     onTogglePlayPause: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val zeekVm: ZeekViewModel = viewModel()
+    LaunchedEffect(Unit) { ElController.init(context) }
+    val elState by ElController.state.collectAsState()
     val song = Graph.currentSongState
-    val title = song.title.value.ifBlank { "Nothing playing" }
-    val artist = song.singer.value.ifBlank { "Tap Start DJ to begin" }
-    val coverUrl = song.coverUri.value
+    val title = song.title.value.ifBlank { elState.nowPlayingTitle.ifBlank { "Nothing playing" } }
+    val artist = song.singer.value.ifBlank { elState.nowPlayingArtist.ifBlank { "Tap Start DJ to begin" } }
+    val coverUrl = song.coverUri.value.ifBlank { elState.nowPlayingCover }
 
-    var session by remember { mutableStateOf(ElSessionState()) }
-    val isDjStarted = ZeekSetStore.active.value
+    var session by remember { mutableStateOf(ElSessionState(discoveryLevel = elState.discoveryLevel / 100f)) }
+    LaunchedEffect(elState.discoveryLevel) {
+        val level = elState.discoveryLevel / 100f
+        if (abs(session.discoveryLevel - level) > 0.001f) session = session.copy(discoveryLevel = level)
+    }
+    val isDjStarted = elState.active
     var isLiked by remember { mutableStateOf(false) }
+    LaunchedEffect(elState.liked, elState.nowPlayingId) { isLiked = elState.liked }
     var isShuffle by remember { mutableStateOf(song.shuffle.value) }
     var progress by remember { mutableFloatStateOf(0.56f) }
 
     val currentId = song.songId.value
-    val liveUpNext = if (upNext.isNotEmpty()) {
-        upNext
-    } else {
-        song.queue.value
+    val liveUpNext = when {
+        elState.queue.isNotEmpty() -> elState.queue.map { item ->
+            ElUpNextItem(
+                id = item.id,
+                title = item.title,
+                artist = item.artist,
+                coverUrl = item.coverUrl,
+                sourceLabel = if (item.source == ElQueueSource.EL) "EL" else "Manual",
+                reason = item.reason,
+                bpm = item.bpm,
+            )
+        }
+        upNext.isNotEmpty() -> upNext
+        else -> song.queue.value
             .filter { it.id != currentId }
             .map { ElUpNextItem(id = it.id.toString(), title = it.title, artist = it.singer, coverUrl = it.coverUri) }
     }
@@ -235,7 +252,7 @@ fun ElRadioScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (isDjStarted) "Continuous discovery · Active" else "Continuous discovery",
+                        text = if (isDjStarted) "EL · Continuous discovery · Active" else "EL · Continuous discovery",
                         color = palette.muted,
                         fontSize = 13.sp,
                     )
@@ -247,9 +264,9 @@ fun ElRadioScreen(
                         modifier = Modifier.clickable {
                             if (!isDjStarted) {
                                 onStartDj(session)
-                                zeekVm.startDjMode(context)
+                                ElController.startDj(context)
                             } else {
-                                zeekVm.mixItUp(context)
+                                ElController.stopDj()
                             }
                         },
                     ) {
@@ -265,7 +282,7 @@ fun ElRadioScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = if (isDjStarted) "Mix It Up" else "Start DJ",
+                                text = if (isDjStarted) "Stop DJ" else "Start DJ",
                                 color = if (isDjStarted) accentColor else Color(0xFF0A141E),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -331,12 +348,36 @@ fun ElRadioScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val nowMeta = buildList {
+                            elState.currentBpm?.let { add("$it BPM") }
+                            elState.direction.takeIf { it.isNotBlank() }?.let { add(it) }
+                            elState.currentReason.takeIf { it.isNotBlank() }?.let { add(it) }
+                        }.joinToString(" · ")
+                        if (nowMeta.isNotBlank()) {
+                            Text(
+                                text = nowMeta,
+                                color = accentColor.copy(alpha = 0.85f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    IconButton(onClick = { isLiked = !isLiked }) {
+                    IconButton(onClick = {
+                        ElController.likeCurrent(context)
+                        isLiked = true
+                    }) {
                         Icon(
                             imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = "Like",
                             tint = if (isLiked) accentColor else palette.onSurface.copy(alpha = 0.85f),
+                        )
+                    }
+                    IconButton(onClick = { ElController.dislikeCurrent(context) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.ThumbDown,
+                            contentDescription = "Dislike",
+                            tint = palette.onSurface.copy(alpha = 0.85f),
                         )
                     }
                 }
@@ -459,7 +500,6 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.CHILL)
-                    ZeekSetStore.setVibe(DjVibe.CHILL)
                     onMoodChanged(ElMoodPreset.CHILL, session.customVibe)
                 },
             )
@@ -472,7 +512,6 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.WORKOUT)
-                    ZeekSetStore.setVibe(DjVibe.WORKOUT)
                     onMoodChanged(ElMoodPreset.WORKOUT, session.customVibe)
                 },
             )
@@ -485,7 +524,6 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.ASCEND)
-                    ZeekSetStore.setVibe(DjVibe.ASCEND)
                     onMoodChanged(ElMoodPreset.ASCEND, session.customVibe)
                 },
             )
@@ -504,7 +542,6 @@ fun ElRadioScreen(
                 modifier = Modifier.weight(1f),
                 onClick = {
                     session = session.copy(moodPreset = ElMoodPreset.DESCEND)
-                    ZeekSetStore.setVibe(DjVibe.DESCEND)
                     onMoodChanged(ElMoodPreset.DESCEND, session.customVibe)
                 },
             )
@@ -581,7 +618,7 @@ fun ElRadioScreen(
             value = session.discoveryLevel,
             onValueChange = {
                 session = session.copy(discoveryLevel = it)
-                ZeekSetStore.setDiscoveryBias(it.toDouble())
+                ElController.setDiscoveryLevel((it * 100).roundToInt())
                 onDiscoveryChanged(it)
             },
             colors = SliderDefaults.colors(
@@ -599,7 +636,54 @@ fun ElRadioScreen(
             Text("Adventurous", color = palette.muted, fontSize = 12.sp)
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
+
+        // DJ voice controls (independent of music volume)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "DJ voice",
+                color = palette.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = if (elState.voiceEnabled) "On" else "Off",
+                color = accentColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { ElController.setVoiceEnabled(!elState.voiceEnabled) },
+            )
+        }
+        Text(
+            text = "Commentary volume",
+            color = palette.muted,
+            fontSize = 12.sp,
+        )
+        Slider(
+            value = elState.voiceVolume,
+            onValueChange = { ElController.setVoiceVolume(it) },
+            colors = SliderDefaults.colors(
+                thumbColor = accentColor,
+                activeTrackColor = accentColor,
+                inactiveTrackColor = palette.onSurface.copy(alpha = 0.16f),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        elState.commentary?.takeIf { it.isNotBlank() }?.let { line ->
+            Text(
+                text = "DJ · $line",
+                color = accentColor.copy(alpha = 0.9f),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
 
         // Up next
         Row(
@@ -665,6 +749,20 @@ fun ElRadioScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val itemMeta = buildList {
+                            item.bpm?.let { add("$it BPM") }
+                            item.sourceLabel.takeIf { it.isNotBlank() }?.let { add(it) }
+                            item.reason.takeIf { it.isNotBlank() }?.let { add(it) }
+                        }.joinToString(" · ")
+                        if (itemMeta.isNotBlank()) {
+                            Text(
+                                text = itemMeta,
+                                color = accentColor.copy(alpha = 0.75f),
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     IconButton(onClick = { navController.navigate(Routes.Queue.route) }) {
                         Icon(

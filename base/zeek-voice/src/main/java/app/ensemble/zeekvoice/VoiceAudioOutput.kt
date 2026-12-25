@@ -48,7 +48,7 @@ class VoiceAudioOutput(
 
     /** Updates playback volume live (`0f..1f`) on whichever speech player is currently active. */
     fun setVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
+        val clamped = SpeechVolume.clamp(volume)
         liveVolumeOverride = clamped
         runCatching { activeTrack?.setVolume(clamped) }
         val mp = activeMediaPlayer.get()
@@ -58,7 +58,7 @@ class VoiceAudioOutput(
     }
 
     private fun currentVolume(): Float =
-        (liveVolumeOverride ?: runCatching { volumeProvider() }.getOrDefault(1.0f)).coerceIn(0f, 1f)
+        SpeechVolume.resolve(liveVolumeOverride, runCatching { volumeProvider() }.getOrDefault(1.0f))
 
     // USAGE_MEDIA keeps device EQ active instead of dropping it like navigation guidance streams can.
     private val speechAttributes = AudioAttributes.Builder()
@@ -76,12 +76,16 @@ class VoiceAudioOutput(
      * Plays a cached audio file (`mp3`, `ogg`/`opus`, `wav`, or raw 24 kHz mono 16-bit LE `pcm`)
      * with smooth music ducking. Does not delete [file] — cache lifetime is owned by [TtsAudioCache].
      */
-    suspend fun playAudioFile(file: File, format: String): Result<Unit> = playMutex.withLock {
+    suspend fun playAudioFile(
+        file: File,
+        format: String,
+        volumeOverride: Float? = null,
+    ): Result<Unit> = playMutex.withLock {
         if (!file.exists() || file.length() <= 0L) {
             return@withLock Result.failure(IllegalArgumentException("Audio file is missing or empty."))
         }
         stopRequested = false
-        liveVolumeOverride = null
+        liveVolumeOverride = volumeOverride?.let(SpeechVolume::clamp)
         val requestedFocus = requestFocusIfNeeded()
         var cancelled = false
         try {

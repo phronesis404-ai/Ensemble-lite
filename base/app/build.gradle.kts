@@ -183,6 +183,8 @@ dependencies {
     implementation(project(":pass"))
     // Zeek Voice Studio: online speech synthesis (Edge TTS & Éist), commentary policy.
     implementation(project(":zeek-voice"))
+    // EL: autonomous DJ / radio feature. Independent from YouRadio and Zeek recommendation logic.
+    implementation(project(":el"))
     // The queue's drag and drop (Apache-2.0): the row carried stays in the list, auto-scroll at the edges.
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Jam: scan the invite QR code (Google code scanner, no camera permission).
