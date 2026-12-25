@@ -119,11 +119,11 @@ fun MyNavHost(
         }
 
         page(Routes.Zeek.route) {
-            com.music.spotui.el.ElRadioScreen(navController = navHostController)
+            if (isImmersive()) com.music.spotui.zeek.ImmersiveZeekScreen(navHostController) else com.music.spotui.zeek.ZeekScreen(navHostController)
         }
 
         page(Routes.YouRadio.route) {
-            com.music.spotui.el.ElRadioScreen(navController = navHostController)
+            com.music.spotui.youradio.YouRadioScreen(navHostController, immersive = isImmersive())
         }
 
         page(Routes.Queue.route){

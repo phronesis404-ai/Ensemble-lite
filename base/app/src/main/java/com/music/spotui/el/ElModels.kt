@@ -53,4 +53,7 @@ data class ElUpNextItem(
     val title: String,
     val artist: String,
     val coverUrl: String,
+    val sourceLabel: String = "",
+    val reason: String = "",
+    val bpm: Int? = null,
 )
