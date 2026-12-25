@@ -14,7 +14,7 @@ okhttp = "5.5.1"
 serialization = "1.11.0"
 coroutines = "1.11.0"
 # Compose Multiplatform, for the desktop app (Linux, Windows).
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 # Media3, as :app already ships it (its raw coordinates there); :engine-android uses this ref.
 media3 = "1.8.0"
 junit = "5.13.4"
