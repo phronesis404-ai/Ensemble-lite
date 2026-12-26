@@ -85,7 +85,7 @@ internal fun ObsidianInAppSourceCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Install from ensemble-extensions (SHA-256 verified) to power Zeek DJ audio and Hi-Res streaming.",
+                    "Install from ensemble-extensions (SHA-256 verified) to power EL DJ audio and Hi-Res streaming.",
                     color = look.muted,
                     fontSize = 12.sp,
                 )
@@ -163,7 +163,7 @@ internal fun ObsidianInAppSourceCard(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        "Uses Obsidian first whenever Zeek DJ Mode is active.",
+                        "Uses Obsidian first whenever EL DJ Mode is active.",
                         color = look.muted,
                         fontSize = 11.sp,
                     )
@@ -256,7 +256,7 @@ fun ObsidianSettingsDialog(onDismiss: () -> Unit) {
             ) {
                 if (!available) {
                     Text(
-                        "Obsidian is a third-party extension hosted in phronesis404-ai/ensemble-extensions. Install it to enable Hi-Res streaming and Zeek DJ audio resolution.",
+                        "Obsidian is a third-party extension hosted in phronesis404-ai/ensemble-extensions. Install it to enable Hi-Res streaming and EL DJ audio resolution.",
                         color = AppMuted,
                         fontSize = 13.sp,
                     )

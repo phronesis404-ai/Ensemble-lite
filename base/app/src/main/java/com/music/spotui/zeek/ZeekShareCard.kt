@@ -33,7 +33,7 @@ object ZeekShareCard {
         bpmPoints: List<Double>,
         tracks: List<SessionTrack>,
         totalCount: Int,
-        chooserTitle: String = "Share Zeek session",
+        chooserTitle: String = "Share EL session",
     ) {
         val file = withContext(Dispatchers.IO) {
             runCatching {
@@ -196,7 +196,7 @@ object ZeekShareCard {
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textAlign = Paint.Align.CENTER
         paint.letterSpacing = 0.12f
-        c.drawText("Ensemble · Zeek DJ", W / 2f, H - 110f, paint)
+        c.drawText("Ensemble · EL DJ", W / 2f, H - 110f, paint)
         return out
     }
 }

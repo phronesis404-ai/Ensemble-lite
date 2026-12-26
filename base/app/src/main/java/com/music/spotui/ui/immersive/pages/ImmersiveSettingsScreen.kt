@@ -990,7 +990,7 @@ internal fun StoragePage(back: () -> Unit) {
                 )
             }
         }
-        immersiveGroup("backup", header = "Zeek & Backup") {
+        immersiveGroup("backup", header = "EL & Backup") {
             row {
                 com.music.spotui.ui.components.BackupAndVoiceSettingsRows()
             }

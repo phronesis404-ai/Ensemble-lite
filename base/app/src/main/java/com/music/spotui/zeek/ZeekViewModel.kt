@@ -262,7 +262,7 @@ class ZeekViewModel : ViewModel() {
             next <= -0.2 -> "sticking closer to familiar favorites"
             else -> "balanced mix"
         }
-        Toast.makeText(context, "Zeek: $label", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "EL: $label", Toast.LENGTH_SHORT).show()
         scheduleSteerRerank(context)
     }
 
@@ -308,12 +308,12 @@ class ZeekViewModel : ViewModel() {
         }.ifEmpty { suggestions.map { it.song } }
         val ids = activeSongs.mapNotNull { it.spotifyTrackId.takeIf(::isSpotifyId) }.distinct()
         if (ids.isEmpty()) {
-            Toast.makeText(context, "Build a Zeek set first before saving.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Build an EL set first before saving.", Toast.LENGTH_SHORT).show()
             return
         }
         val vibeTitle = CustomVibeStore.activeCustomVibe()?.displayName ?: vibe.value.displayName
         val date = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date())
-        val name = "Zeek · $vibeTitle · $date"
+        val name = "EL · $vibeTitle · $date"
         SpotifySync.createPlaylistWithTracks(context.applicationContext, name, ids) { ok ->
             Toast.makeText(
                 context.applicationContext,
@@ -332,7 +332,7 @@ class ZeekViewModel : ViewModel() {
             addAll(q.nextUp.map { it.song })
         }.ifEmpty { suggestions.map { it.song } }
         if (tracks.isEmpty()) {
-            Toast.makeText(context, "Nothing in the Zeek session yet.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Nothing in the EL session yet.", Toast.LENGTH_SHORT).show()
             return
         }
         val vibeName = CustomVibeStore.activeCustomVibe()?.displayName ?: vibe.value.displayName
@@ -585,7 +585,7 @@ class ZeekViewModel : ViewModel() {
                     ?: history.asReversed().firstNotNullOfOrNull { it.key.substringAfterLast(':').takeIf(::isSpotifyId) }
 
                 if (seedId == null) {
-                    Toast.makeText(appContext, "Play a track first so Zeek can set the mood.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "Play a track first so EL can set the mood.", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 

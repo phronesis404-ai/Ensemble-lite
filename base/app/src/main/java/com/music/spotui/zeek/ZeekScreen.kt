@@ -275,7 +275,7 @@ fun ZeekScreen(navController: NavController) {
             text = {
                 Column {
                     Text(
-                        "Zeek keeps this direction for the session. Mix It Up finds fresh picks within it.",
+                        "EL keeps this direction for the session. Mix It Up finds fresh picks within it.",
                         fontSize = 12.sp,
                         color = DjMuted,
                     )
@@ -407,10 +407,10 @@ fun ZeekScreen(navController: NavController) {
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ZeekLogo(Modifier.size(28.dp), contentDescription = "Zeek DJ logo")
+                        ZeekLogo(Modifier.size(28.dp), contentDescription = "EL DJ logo")
                         Column(Modifier.padding(start = 8.dp)) {
                             Text(
-                                "Zeek",
+                                "EL",
                                 color = DjText,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp,
@@ -429,7 +429,7 @@ fun ZeekScreen(navController: NavController) {
                     IconButton(onClick = { showOverflowMenu = true }) {
                         Icon(
                             Icons.Rounded.MoreVert,
-                            contentDescription = "Zeek options",
+                            contentDescription = "EL options",
                             tint = DjText,
                         )
                     }
@@ -648,7 +648,7 @@ fun ZeekScreen(navController: NavController) {
                                 )
                             }
                             current.id.isBlank() -> Text(
-                                "Start playing a track, choose a vibe, then let Zeek build the session.",
+                                "Start playing a track, choose a vibe, then let EL build the session.",
                                 color = DjMuted,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
@@ -662,7 +662,7 @@ fun ZeekScreen(navController: NavController) {
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                             )
                             else -> Text(
-                                if (djActive) "Zeek is selecting the next songs in your queue."
+                                if (djActive) "EL is selecting the next songs in your queue."
                                 else "Like and dislike gently steer this session.",
                                 color = DjMuted,
                                 fontSize = 11.sp,
@@ -1059,7 +1059,7 @@ private fun NowPlayingHeroCard(
                 textAlign = TextAlign.Center,
             )
             Text(
-                current.artist.ifBlank { "Start a track and let Zeek find the flow" },
+                current.artist.ifBlank { "Start a track and let EL find the flow" },
                 color = DjMuted,
                 fontSize = 13.5.sp,
                 maxLines = 1,

@@ -154,7 +154,7 @@ object ObsidianSource {
     }
 
     fun summaryLine(): String {
-        if (!isAvailable()) return "Not installed · Tap to install for Zeek DJ"
+        if (!isAvailable()) return "Not installed · Tap to install for EL DJ"
         if (!isEnabled()) return "Turned off · Tap to enable"
         val providers = enabledProviders()
         val providerText = if (providers.isEmpty()) "No providers enabled" else providers.take(4).joinToString(" · ") +
@@ -244,7 +244,7 @@ object ObsidianSource {
         makePrimary()
         _installState.value = InstallState(
             installing = false,
-            status = "Obsidian ${fetched.pkg.manifest.version} installed & ready for Zeek DJ",
+            status = "Obsidian ${fetched.pkg.manifest.version} installed & ready for EL DJ",
             error = null,
         )
         return Result.success(Unit)
