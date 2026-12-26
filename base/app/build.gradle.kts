@@ -78,13 +78,37 @@ android {
     }
 
     // Release key from the CI secrets (env), else keystore/keystore.properties.
-    val envStore = System.getenv("MYSPOTI_KEYSTORE")
-    val hasReleaseKey = envStore != null || keystorePropertiesFile.exists()
+    val envStore = System.getenv("MYSPOTI_KEYSTORE")?.takeIf { it.isNotBlank() }
+    val envStoreReady = envStore != null && listOf(
+        "MYSPOTI_KEYSTORE_PASSWORD",
+        "MYSPOTI_KEY_ALIAS",
+        "MYSPOTI_KEY_PASSWORD",
+    ).all { !System.getenv(it).isNullOrBlank() }
+    val propsStore = keystoreProperties.getProperty("storeFile", "").takeIf { it.isNotBlank() }
+        ?.let { rootProject.file("keystore/$it") }
+    val propsReady = keystorePropertiesFile.exists() && propsStore != null && propsStore.isFile &&
+        listOf("storePassword", "keyAlias", "keyPassword").all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+    val releaseKeyProblem = when {
+        envStore != null && !envStoreReady -> "MYSPOTI_KEYSTORE is set, but MYSPOTI_KEYSTORE_PASSWORD, MYSPOTI_KEY_ALIAS and MYSPOTI_KEY_PASSWORD must all be set."
+        keystorePropertiesFile.exists() && !propsReady -> "keystore/keystore.properties must name an existing storeFile and include storePassword, keyAlias and keyPassword."
+        else -> null
+    }
+    val hasReleaseKey = envStoreReady || propsReady
+    val releaseTaskRequested = gradle.startParameter.taskNames.any {
+        Regex("(assemble|bundle|package|install)Release").containsMatchIn(it)
+    }
+    if (releaseKeyProblem != null) logger.warn("Release signing: $releaseKeyProblem")
+    if (releaseTaskRequested && !hasReleaseKey) {
+        logger.warn("Release signing: no release key configured; release APKs will fall back to the debug key.")
+    }
     // A stable release (a version without "-beta", given by CI) is never signed with the debug key:
     // without the release key the build stops. Local builds (no version) and -PoverDev are not stable releases.
     val stableRelease = !beta && findProperty("overDev") == null
-    if (stableRelease && !hasReleaseKey && gradle.startParameter.taskNames.any { Regex("(assemble|bundle|package|install)Release").containsMatchIn(it) })
-        throw GradleException("A stable release needs the release key: set MYSPOTI_KEYSTORE (CI) or add keystore/keystore.properties.")
+    if (stableRelease && !hasReleaseKey && releaseTaskRequested)
+        throw GradleException(
+            "A stable release needs the release key: set MYSPOTI_KEYSTORE (CI) or add keystore/keystore.properties." +
+                (releaseKeyProblem?.let { " ($it)" } ?: ""),
+        )
     signingConfigs {
         if (debugKeystoreFile.exists()) {
             getByName("debug") {
@@ -98,13 +122,13 @@ android {
             }
         }
         create("release") {
-            if (envStore != null) {
-                storeFile = file(envStore)
+            if (envStoreReady) {
+                storeFile = file(envStore!!)
                 storePassword = System.getenv("MYSPOTI_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("MYSPOTI_KEY_ALIAS")
                 keyPassword = System.getenv("MYSPOTI_KEY_PASSWORD")
-            } else if (keystorePropertiesFile.exists()) {
-                storeFile = rootProject.file("keystore/${keystoreProperties.getProperty("storeFile")}")
+            } else if (propsReady) {
+                storeFile = propsStore
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
