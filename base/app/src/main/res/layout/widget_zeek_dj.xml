@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Zeek DJ"
+            android:text="EL DJ"
             android:textColor="#F5F3F9"
             android:textSize="14sp"
             android:textStyle="bold" />

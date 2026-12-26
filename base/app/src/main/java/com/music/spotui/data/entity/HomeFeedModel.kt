@@ -58,7 +58,7 @@ fun homeShortcuts(
     feedEmpty: Boolean,
     facet: String,
     likedName: String,
-    zeekName: String = "Zeek",
+    zeekName: String = "EL",
     youRadioName: String = "YouRadio",
 ): List<HomeItem>? {
     val shortcuts = when {
@@ -130,7 +130,7 @@ sealed class HomeItem {
 
     /** Synthetic Home shortcut; never comes from or gets written back to Spotify's feed. */
     @kotlinx.serialization.Serializable
-    data class Zeek(override val name: String = "Zeek", override val imageUrl: String = "") : HomeItem()
+    data class Zeek(override val name: String = "EL", override val imageUrl: String = "") : HomeItem()
 
     /** Synthetic Home shortcut for YouRadio placed beside Zeek. */
     @kotlinx.serialization.Serializable

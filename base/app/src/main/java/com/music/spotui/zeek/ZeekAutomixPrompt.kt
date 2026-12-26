@@ -51,7 +51,7 @@ internal fun ZeekAutomixRecommendationDialog(
     onEnable: () -> Unit,
 ) {
     val title = "Enable AutoMix for DJ Mode?"
-    val body = "AutoMix analyzes tempo, key, and energy so Zeek transitions seamlessly between tracks with beat-matched blends instead of hard cuts."
+    val body = "AutoMix analyzes tempo, key, and energy so EL transitions seamlessly between tracks with beat-matched blends instead of hard cuts."
     if (immersive) {
         ImmersiveAlertDialog(
             onDismissRequest = onDismiss,

@@ -45,7 +45,7 @@ class ZeekTileService : TileService() {
         val tile = qsTile ?: return
         val active = ZeekSetStore.active.value
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "Zeek DJ"
+        tile.label = "EL DJ"
         tile.subtitle = if (active) {
             CustomVibeStore.activeCustomVibe()?.displayName ?: ZeekSetStore.vibe.value.displayName
         } else {

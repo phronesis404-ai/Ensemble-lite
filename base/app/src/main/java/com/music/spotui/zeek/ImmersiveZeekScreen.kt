@@ -373,7 +373,7 @@ fun ImmersiveZeekScreen(navController: NavController) {
                 immersiveGroup(
                     key = "tempo",
                     header = "Tempo matching",
-                    footer = "Zeek looks up each song's BPM on Deezer (and SonoVault when you add a key) and prefers " +
+                    footer = "EL looks up each song's BPM on Deezer (and SonoVault when you add a key) and prefers " +
                         "songs that blend with the one playing. A song with no known tempo is never guessed at; " +
                         "it is ranked on genre, artist and your likes instead.",
                 ) {
@@ -700,7 +700,7 @@ private fun NowPlayingHero(
             textAlign = TextAlign.Center,
         )
         Text(
-            current.artist.ifBlank { "Start a track and let Zeek find the flow" },
+            current.artist.ifBlank { "Start a track and let EL find the flow" },
             style = Immersive.Subhead,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -839,10 +839,10 @@ private fun VibeChips(
 @Composable
 private fun StatusLine(loading: Boolean, hasTrack: Boolean, djActive: Boolean, noSuggestions: Boolean) {
     val message = when {
-        loading -> "Zeek is finding tracks for this vibe…"
-        !hasTrack -> "Start playing a track, choose a vibe, then let Zeek build the session."
+        loading -> "EL is finding tracks for this vibe…"
+        !hasTrack -> "Start playing a track, choose a vibe, then let EL build the session."
         !djActive && noSuggestions -> stringResource(R.string.zeek_no_recommendations)
-        djActive -> "Zeek is selecting the next songs in your queue."
+        djActive -> "EL is selecting the next songs in your queue."
         else -> "Like and dislike gently steer this session."
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = Immersive.Gutter, vertical = 4.dp)) {

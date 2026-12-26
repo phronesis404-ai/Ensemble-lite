@@ -106,7 +106,7 @@ class ZeekCommentaryPolicy(
                         add("n_sess_0" to "Starting a $vibe set from $title.")
                         add("n_sess_1" to "Building the queue around $title, staying in $vibe.")
                     }
-                    add("n_sess_2" to "Zeek is on. Keeping the mix set to $vibe.")
+                    add("n_sess_2" to "EL is on. Keeping the mix set to $vibe.")
                     add("n_sess_3" to "Queueing up a $vibe session for you.")
                 }
                 VoiceStyle.ENERGETIC -> buildList {
@@ -114,7 +114,7 @@ class ZeekCommentaryPolicy(
                         add("e_sess_0" to "Alright, we're live in $vibe, starting off with $title!")
                         add("e_sess_1" to "Let's get this $vibe run moving from $title!")
                     }
-                    add("e_sess_2" to "Zeek is on deck — jumping straight into $vibe!")
+                    add("e_sess_2" to "EL is on deck — jumping straight into $vibe!")
                     add("e_sess_3" to "Dialed into $vibe. Let's keep the momentum up!")
                 }
                 VoiceStyle.BALANCED -> buildList {
@@ -128,18 +128,18 @@ class ZeekCommentaryPolicy(
             }
             CommentaryTrigger.TEST_PREVIEW -> when (style) {
                 VoiceStyle.NEUTRAL -> listOf(
-                    "neutral_test_0" to if (title.isNotBlank()) "This is Zeek. Currently playing $title. Keeping the session calm and steady."
-                    else "This is Zeek. Put something on and I'll keep the mix steady.",
+                    "neutral_test_0" to if (title.isNotBlank()) "This is EL. Currently playing $title. Keeping the session calm and steady."
+                    else "This is EL. Put something on and I'll keep the mix steady.",
                     "neutral_test_1" to "Steady pacing active. Ready whenever you want to adjust the mood.",
                 )
                 VoiceStyle.ENERGETIC -> listOf(
-                    "energetic_test_0" to if (title.isNotBlank()) "Hey, it's Zeek! Spinning $title right now — ready to pick the pace up!"
-                    else "Hey, it's Zeek! Drop a track and let's get a session moving!",
+                    "energetic_test_0" to if (title.isNotBlank()) "Hey, it's EL! Spinning $title right now — ready to pick the pace up!"
+                    else "Hey, it's EL! Drop a track and let's get a session moving!",
                     "energetic_test_1" to "Ready when you are — say the word and we'll raise the tempo!",
                 )
                 VoiceStyle.BALANCED -> listOf(
-                    "balanced_test_0" to if (title.isNotBlank()) "Hey, I'm Zeek. You're listening to $title. Let's keep the flow going."
-                    else "Hey, I'm Zeek. Put something on and I'll build the flow from here.",
+                    "balanced_test_0" to if (title.isNotBlank()) "Hey, I'm EL. You're listening to $title. Let's keep the flow going."
+                    else "Hey, I'm EL. Put something on and I'll build the flow from here.",
                     "balanced_test_1" to "Sounds good on my end. Ready when you want to switch the vibe.",
                     "balanced_test_2" to "Switching things up a little — this next one has a bit more lift.",
                 )

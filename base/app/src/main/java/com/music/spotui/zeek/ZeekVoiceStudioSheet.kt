@@ -180,7 +180,7 @@ fun ZeekVoiceStudioSheet(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Zeek Voice Studio", color = VsText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("EL Voice Studio", color = VsText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "Neural DJ voices (Edge TTS & Éist)",
                         color = VsMuted,
@@ -491,7 +491,7 @@ private fun ActiveVoiceCard(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Hear Zeek", color = Color.White, fontSize = 12.sp)
+                    Text("Hear EL", color = Color.White, fontSize = 12.sp)
                 }
             }
         }

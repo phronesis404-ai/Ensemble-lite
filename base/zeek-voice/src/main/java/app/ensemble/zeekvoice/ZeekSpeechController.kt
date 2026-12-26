@@ -325,7 +325,7 @@ class ZeekSpeechController private constructor(
             CommentaryContext(trigger = CommentaryTrigger.TEST_PREVIEW, trackTitle = trackTitle),
             CommentaryFrequency.HIGH,
             style,
-        ) ?: "Hey, this is Zeek — ready for your next mix."
+        ) ?: "Hey, this is EL — ready for your next mix."
         enqueueSpeech(
             text = line,
             provider = repository.provider.value,

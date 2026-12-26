@@ -487,7 +487,7 @@ private fun ObsidianStep(onNext: () -> Unit) {
                 val text = when {
                     installState.error != null -> installState.error!!
                     installState.status != null -> installState.status!!
-                    else -> "Obsidian is installed and ready for Zeek DJ."
+                    else -> "Obsidian is installed and ready for EL DJ."
                 }
                 Text(
                     text,

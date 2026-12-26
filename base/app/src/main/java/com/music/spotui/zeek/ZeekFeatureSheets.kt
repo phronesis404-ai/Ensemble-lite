@@ -198,7 +198,7 @@ fun ZeekTasteManagerDialog(
         containerColor = FsBg,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Zeek Taste History", color = FsText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("EL Taste History", color = FsText, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${items.size}", color = FsAccentLight, fontSize = 13.sp)
             }
         },
