@@ -308,7 +308,7 @@ class ZeekViewModel : ViewModel() {
         }.ifEmpty { suggestions.map { it.song } }
         val ids = activeSongs.mapNotNull { it.spotifyTrackId.takeIf(::isSpotifyId) }.distinct()
         if (ids.isEmpty()) {
-            Toast.makeText(context, "Build a EL set first before saving.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Build an EL set first before saving.", Toast.LENGTH_SHORT).show()
             return
         }
         val vibeTitle = CustomVibeStore.activeCustomVibe()?.displayName ?: vibe.value.displayName
