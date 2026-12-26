@@ -75,6 +75,8 @@ object ElController {
         val currentBpm: Int? = null,
         val currentReason: String = "",
         val direction: String = "",
+        val tempoRange: String = "",
+        val anchorInTracks: Int = 6,
         val liked: Boolean = false,
         val queue: List<UiQueueItem> = emptyList(),
         val commentary: String? = null,
@@ -448,6 +450,11 @@ object ElController {
             .sortedByDescending { it.value }
             .take(2)
             .joinToString(" · ") { it.key.replaceFirstChar { c -> c.uppercase() } }
+        val bpms = buildList {
+            current?.sonic?.bpm?.bpm?.roundToInt()?.let { add(it) }
+            upcoming.forEach { entry -> entry.track.sonic.bpm.bpm?.roundToInt()?.let { add(it) } }
+        }
+        val tempoRange = if (bpms.isEmpty()) "" else "${bpms.min()}–${bpms.max()} BPM"
         _state.value = UiState(
             active = orchestrator.active,
             discoveryLevel = orchestrator.discoveryLevel,
@@ -460,6 +467,8 @@ object ElController {
             currentBpm = current?.sonic?.bpm?.bpm?.roundToInt(),
             currentReason = currentEntry?.reason.orEmpty(),
             direction = direction,
+            tempoRange = tempoRange,
+            anchorInTracks = orchestrator.nextFavouriteAnchorIn(),
             liked = current != null && current.id in profile.likedTrackIds,
             queue = uiQueue,
             commentary = commentaryLine,

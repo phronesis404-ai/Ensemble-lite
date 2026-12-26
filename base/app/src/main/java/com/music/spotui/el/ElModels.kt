@@ -1,7 +1,6 @@
 package com.music.spotui.el
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 
 /**
  * Mood presets for shaping an EL radio session.
@@ -28,20 +27,6 @@ data class ElSessionState(
     val moodPreset: ElMoodPreset = ElMoodPreset.CHILL,
     val customVibe: String = "",
     val discoveryLevel: Float = 0.45f,
-)
-
-/**
- * Atmospheric dark palette derived dynamically from the currently playing artwork.
- * Avoids imposing a permanent purple accent.
- */
-@Immutable
-data class ElPalette(
-    val backgroundTop: Color = Color(0xFF141C26),
-    val backgroundBottom: Color = Color(0xFF0A0E14),
-    val surface: Color = Color(0xFF18202A),
-    val accent: Color = Color(0xFF6B8BAE),
-    val onSurface: Color = Color(0xFFF2F5F8),
-    val muted: Color = Color(0xFF9AA6B2),
 )
 
 /**

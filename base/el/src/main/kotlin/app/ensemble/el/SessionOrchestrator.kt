@@ -416,6 +416,12 @@ class ElSessionOrchestrator(
         return ElReplenishResult(added, queue, reassess, if (added.isEmpty()) "No suitable candidate found" else null)
     }
 
+    /** Tracks left before the next favourite anchor is due (at least 1) for the UI. */
+    fun nextFavouriteAnchorIn(): Int {
+        val interval = familiarityEngine.currentInterval(discoveryLevel, sessionProfile.tracksPlayed)
+        return (interval - sessionProfile.tracksSinceFavouriteAnchor).coerceAtLeast(1)
+    }
+
     /** Upcoming order according to the active queue policy (EL-first only while active). */
     fun upcoming(nowMs: Long = 0L): List<ElQueueEntry> = queueEngine.playbackOrder(queue, active)
 
