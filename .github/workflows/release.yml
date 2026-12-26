@@ -184,8 +184,8 @@ jobs:
           for apk in release-apks/*.apk; do
             pkg=$("$aapt" dump badging "$apk" | grep -m1 '^package:')
             echo "$apk: $pkg"
-            [[ "$pkg" == *"name='app.ensemble.dev'"* ]] || {
-              echo "Unexpected package ID in $apk; expected app.ensemble.dev" >&2
+            [[ "$pkg" == *"name='app.ensemblec0.dev'"* ]] || {
+              echo "Unexpected package ID in $apk; expected app.ensemblec0.dev" >&2
               exit 1
             }
             [[ "$pkg" == *"versionName='${VERSION}'"* ]] || {
