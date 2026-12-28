@@ -97,8 +97,8 @@ jobs:
           for apk in "${apks[@]}"; do
             package_line=$("$aapt" dump badging "$apk" | grep -m1 '^package:')
             echo "$apk: $package_line"
-            [[ "$package_line" == *"name='app.ensemble.dev'"* ]] || {
-              echo "Unexpected package ID in $apk; expected app.ensemble.dev" >&2
+            [[ "$package_line" == *"name='app.ensemblec0.dev'"* ]] || {
+              echo "Unexpected package ID in $apk; expected app.ensemblec0.dev" >&2
               exit 1
             }
             python3 -c 'import sys,zipfile; apk=sys.argv[1]; names=set(zipfile.ZipFile(apk).namelist()); abis=["arm64-v8a"] if "arm64-v8a" in apk else (["armeabi-v7a"] if "armeabi-v7a" in apk else ["arm64-v8a","armeabi-v7a"]); req=[f"lib/{a}/libonnxruntime.so" for a in abis]; miss=[r for r in req if r not in names]; (print("::error title=verify_apk::Missing "+",".join(miss)+" in "+apk) or sys.exit(1)) if miss else None; (print("::error title=verify_apk::Unexpected lib/x86/libonnxruntime.so in "+apk) or sys.exit(1)) if "lib/x86/libonnxruntime.so" in names else None; print("::notice title=verify_apk_libs::Verified "+",".join(abis)+" libonnxruntime.so in "+apk)' "$apk"
@@ -192,7 +192,7 @@ jobs:
         run: |
           for apk in app/build/release-apks/*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
-            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "package: name='app.ensemble.dev'"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "package: name='app.ensemblec0.dev'"
           done
 
       # This version's section of CHANGELOG.md becomes the release description.
